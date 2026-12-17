@@ -39,7 +39,7 @@ docker build -f packages/app/Dockerfile.rootless \
   -t ghcr.io/davetrd90/papra:<version>-previews .
 ```
 
-7. Sign a new APK with the same keystore as the previous Papra Previews install, or uninstall the old sideload first. This signature will never match the Play Store app. The first sideload build uses alias `papra-previews` and store/key password `paprapreviews`. Keep that keystore (`papra-previews.keystore`) so later APKs install over the existing app.
+7. Sign a new APK with the same keystore as the previous Papra Previews install, or uninstall the old sideload first. This signature will never match the Play Store app. The first sideload build is arm64-v8a only (Galaxy S26 Ultra), alias `papra-previews`, store/key password `paprapreviews`. Keep that keystore (`papra-previews.keystore`) so later APKs install over the existing app.
 
 ## Deploy notes (do this yourself)
 
