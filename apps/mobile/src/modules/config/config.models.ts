@@ -1,10 +1,21 @@
 import * as v from 'valibot';
 
+export function normalizeServerBaseUrl(baseUrl: string) {
+  return baseUrl.trim().replace(/\/+$/, '');
+}
+
+export function joinServerUrl({ baseUrl, path }: { baseUrl: string; path: string }) {
+  const base = normalizeServerBaseUrl(baseUrl);
+  const suffix = path.startsWith('/') ? path : `/${path}`;
+
+  return `${base}${suffix}`;
+}
+
 const urlSchema = v.pipe(
   v.string(),
   v.trim(),
   v.url(),
-  v.transform((url) => url.replace(/\/api\/?$/, '')),
+  v.transform((url) => normalizeServerBaseUrl(url.replace(/\/api\/?$/, ''))),
 );
 
 export function validateServerUrl({ url }: { url: string }) {
@@ -12,7 +23,7 @@ export function validateServerUrl({ url }: { url: string }) {
 }
 
 const apiServerConfigSchema = v.object({
-  baseUrl: v.pipe(v.string(), v.url()),
+  baseUrl: v.pipe(v.string(), v.url(), v.transform(normalizeServerBaseUrl)),
   customHeaders: v.record(v.string(), v.string()),
 });
 

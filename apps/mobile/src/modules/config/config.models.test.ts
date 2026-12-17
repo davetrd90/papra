@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { validateCustomHeaders, validateServerUrl } from './config.models';
+import {
+  joinServerUrl,
+  normalizeServerBaseUrl,
+  parseApiServerConfig,
+  validateCustomHeaders,
+  validateServerUrl,
+} from './config.models';
 
 describe('config models', () => {
   describe('validateServerUrl', () => {
@@ -28,9 +34,34 @@ describe('config models', () => {
       expect(() => validateServerUrl({ url: '192.168.0.0' })).toThrow();
     });
 
+    test('trailing slashes are removed so api paths are not //api', () => {
+      expect(validateServerUrl({ url: 'https://example.com' })).to.eql('https://example.com');
+      expect(validateServerUrl({ url: 'https://example.com/' })).to.eql('https://example.com');
+      expect(validateServerUrl({ url: 'https://papra.davetrd.party/' })).to.eql(
+        'https://papra.davetrd.party',
+      );
+      expect(validateServerUrl({ url: 'https://example.com/papra/' })).to.eql(
+        'https://example.com/papra',
+      );
+      expect(
+        joinServerUrl({
+          baseUrl: 'https://papra.davetrd.party/',
+          path: '/api/organizations/org_1/documents/doc_1/file',
+        }),
+      ).to.eql('https://papra.davetrd.party/api/organizations/org_1/documents/doc_1/file');
+      expect(
+        parseApiServerConfig({
+          config: {
+            baseUrl: 'https://papra.davetrd.party/',
+            customHeaders: {},
+          },
+        }).baseUrl,
+      ).to.eql('https://papra.davetrd.party');
+      expect(normalizeServerBaseUrl('https://example.com///')).to.eql('https://example.com');
+    });
+
     test('standard urls are returned as-is', () => {
       expect(validateServerUrl({ url: 'https://example.com' })).to.eql('https://example.com');
-      expect(validateServerUrl({ url: 'https://example.com/' })).to.eql('https://example.com/');
       expect(validateServerUrl({ url: 'http://example.com' })).to.eql('http://example.com');
       expect(validateServerUrl({ url: 'https://192.168.0.0' })).to.eql('https://192.168.0.0');
       expect(validateServerUrl({ url: 'https://sub.domain.example.com' })).to.eql(

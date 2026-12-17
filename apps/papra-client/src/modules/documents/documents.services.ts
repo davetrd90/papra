@@ -29,6 +29,7 @@ export async function fetchOrganizationDocuments({
   searchQuery,
   sortField,
   sortOrder,
+  folder,
 }: {
   organizationId: string;
   pageIndex: number;
@@ -36,6 +37,7 @@ export async function fetchOrganizationDocuments({
   searchQuery?: string;
   sortField?: DocumentSearchSortField;
   sortOrder?: DocumentSearchSortOrder;
+  folder?: string;
 }) {
   const { documents, documentsCount } = await apiClient<{
     documents: AsDto<Document>[];
@@ -49,6 +51,7 @@ export async function fetchOrganizationDocuments({
       pageSize,
       sortField,
       sortOrder,
+      ...(folder && folder !== 'all' ? { folder } : {}),
     },
   });
 

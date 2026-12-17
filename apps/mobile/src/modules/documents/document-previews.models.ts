@@ -1,3 +1,5 @@
+import { joinServerUrl } from '../config/config.models';
+
 export const DOCUMENT_PREVIEW_VARIANTS = ['thumb', 'card', 'preview'] as const;
 export type DocumentPreviewVariant = (typeof DOCUMENT_PREVIEW_VARIANTS)[number];
 
@@ -29,9 +31,10 @@ export function getDocumentPreviewUrl({
   documentId: string;
   variant: DocumentPreviewVariant;
 }) {
-  const base = baseUrl.replace(/\/+$/, '');
-
-  return `${base}/api/organizations/${organizationId}/documents/${documentId}/previews/${variant}`;
+  return joinServerUrl({
+    baseUrl,
+    path: `/api/organizations/${organizationId}/documents/${documentId}/previews/${variant}`,
+  });
 }
 
 export function getInitialPreviewPhase({

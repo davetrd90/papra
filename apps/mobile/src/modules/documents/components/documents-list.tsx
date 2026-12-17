@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { Document } from '../documents.types';
 import type { DocumentsLayout } from '../document-previews.models';
 import type { CoerceDates } from '@/modules/api/api.models';
@@ -36,6 +36,7 @@ type DocumentsListProps = {
     subtitle?: string;
   };
   view?: DocumentsLayout;
+  header?: ReactNode;
   refreshControl?: ComponentProps<typeof FlatList>['refreshControl'];
   keyboardShouldPersistTaps?: ComponentProps<typeof FlatList>['keyboardShouldPersistTaps'];
 };
@@ -47,6 +48,7 @@ export function DocumentsList({
   isFetchNextPageError = false,
   emptyState,
   view = 'grid',
+  header,
   refreshControl,
   keyboardShouldPersistTaps,
 }: DocumentsListProps) {
@@ -83,6 +85,7 @@ export function DocumentsList({
       <FlatList
         key={view}
         data={documents}
+        ListHeaderComponent={header == null ? undefined : <View>{header}</View>}
         keyExtractor={(item) => item.id}
         numColumns={view === 'grid' ? 2 : 1}
         columnWrapperStyle={view === 'grid' ? styles.gridRow : undefined}

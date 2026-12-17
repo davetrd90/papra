@@ -6,6 +6,7 @@ import { A, useNavigate, useParams, useSearchParams } from '@solidjs/router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/solid-query';
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   Match,
@@ -15,6 +16,8 @@ import {
   Switch,
 } from 'solid-js';
 import { useConfig } from '@/modules/config/config.provider';
+import { MoveDocumentsDialog } from '@/modules/folders/components/move-documents-dialog.component';
+import { fetchOrganizationFolders } from '@/modules/folders/folders.services';
 import { DocumentCustomPropertiesPanel } from '@/modules/custom-properties/components/document-custom-properties-panel.component';
 import { fetchCustomPropertyDefinitions } from '@/modules/custom-properties/custom-properties.services';
 import { useShareDocumentDialog } from '@/modules/document-share-links/components/share-document-dialog.component';
@@ -340,6 +343,22 @@ export const DocumentPage: Component = () => {
     initialPageParam: 0,
   }));
 
+  const [getMoveOpen, setMoveOpen] = createSignal(false);
+  const foldersQuery = useQuery(() => ({
+    queryKey: ['organizations', params.organizationId, 'folders'],
+    queryFn: async () => fetchOrganizationFolders({ organizationId: params.organizationId }),
+  }));
+  const getFolderName = createMemo(() => {
+    const folderId = documentQuery.data?.document.folderId;
+    if (!folderId) {
+      return t('folders.root');
+    }
+
+    return (
+      foldersQuery.data?.folders.find((folder) => folder.id === folderId)?.name ?? t('folders.root')
+    );
+  });
+
   const deleteDoc = async () => {
     if (!documentQuery.data) {
       return;
@@ -360,6 +379,12 @@ export const DocumentPage: Component = () => {
 
   return (
     <div class="p-6 flex gap-6 h-full flex-col md:flex-row max-w-7xl mx-auto">
+      <MoveDocumentsDialog
+        open={getMoveOpen()}
+        onOpenChange={setMoveOpen}
+        organizationId={params.organizationId}
+        documentIds={[params.documentId]}
+      />
       <Suspense>
         <div class="md:flex-1 md:min-w-0 md:border-r">
           <Show when={documentQuery.data?.document}>
@@ -401,6 +426,11 @@ export const DocumentPage: Component = () => {
                     >
                       <div class="i-tabler-download size-4 mr-2" />
                       {t('documents.actions.download.title')}
+                    </Button>
+
+                    <Button variant="outline" size="sm" onClick={() => setMoveOpen(true)}>
+                      <div class="i-tabler-folder-symlink size-4 mr-2" />
+                      {t('documents.move.action')}
                     </Button>
 
                     <DocumentOpenWithDropdown
@@ -503,6 +533,11 @@ export const DocumentPage: Component = () => {
                                 </Button>
                               ),
                               icon: 'i-tabler-file-text',
+                            },
+                            {
+                              label: t('documents.info.folder'),
+                              value: getFolderName(),
+                              icon: 'i-tabler-folder',
                             },
                             {
                               label: t('documents.info.type'),

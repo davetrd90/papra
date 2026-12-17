@@ -7,6 +7,7 @@ import { registerDocumentViewsRoutes } from '../document-views/document-views.ro
 import { registerDocumentActivityRoutes } from '../documents/document-activity/document-activity.routes';
 import { registerDocumentsBatchRoutes } from '../documents/documents-batch/documents-batch.routes';
 import { registerDocumentsRoutes } from '../documents/documents.routes';
+import { registerFoldersRoutes } from '../folders/folders.routes';
 import { registerDocumentsViewPreferencesRoutes } from '../documents-view-preferences/documents-view-preferences.routes';
 import { registerDocumentPreviewsRoutes } from '../document-previews/document-previews.routes';
 import { registerIntakeEmailsRoutes } from '../intake-emails/intake-emails.routes';
@@ -29,6 +30,7 @@ export function registerRoutes(context: RouteDefinitionContext) {
   registerDocumentsViewPreferencesRoutes(context);
   registerDocumentsRoutes(context);
   registerDocumentsBatchRoutes(context);
+  registerFoldersRoutes(context);
   registerDocumentPreviewsRoutes(context);
   registerDocumentViewsRoutes(context);
   registerTaggingRulesRoutes(context);

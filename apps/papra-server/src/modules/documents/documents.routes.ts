@@ -19,6 +19,9 @@ import { createQueryPaginationSchemaKeys } from '../shared/schemas/pagination.sc
 import { getFileStreamFromMultipartForm } from '../shared/streams/file-upload';
 import { validateJsonBody, validateParams, validateQuery } from '../shared/validation/validation';
 import { createSubscriptionsRepository } from '../subscriptions/subscriptions.repository';
+import { createFolderNotFoundError } from '../folders/folders.errors';
+import { createFoldersRepository } from '../folders/folders.repository';
+import { documentFolderFilterSchema } from '../folders/folders.schemas';
 import { createTagsRepository } from '../tags/tags.repository';
 import { DEFAULT_DOCUMENT_SEARCH_SORT } from './document-search/document-search.constants';
 import { searchOrganizationDocuments } from './document-search/document-search.usecase';
@@ -408,6 +411,7 @@ function setupGetDocumentsRoute({
     validateQuery(
       v.strictObject({
         searchQuery: v.optional(searchDocumentsQuerySchema, ''),
+        folder: v.optional(documentFolderFilterSchema, 'all'),
         sortField: v.optional(documentSearchSortFieldSchema, DEFAULT_DOCUMENT_SEARCH_SORT.field),
         sortOrder: v.optional(documentSearchSortOrderSchema, DEFAULT_DOCUMENT_SEARCH_SORT.order),
         ...createQueryPaginationSchemaKeys({ maxPageSize: 100, defaultPageSize: 100 }),
@@ -417,20 +421,34 @@ function setupGetDocumentsRoute({
       const { userId } = getUser({ context });
 
       const { organizationId } = context.req.valid('param');
-      const { searchQuery, pageIndex, pageSize, sortField, sortOrder } = context.req.valid('query');
+      const { searchQuery, pageIndex, pageSize, sortField, sortOrder, folder } =
+        context.req.valid('query');
 
       const organizationsRepository = createOrganizationsRepository({ db });
       const customPropertiesRepository = createCustomPropertiesRepository({ db });
       const tagsRepository = createTagsRepository({ db });
       const documentPreviewsRepository = createDocumentPreviewsRepository({ db });
+      const foldersRepository = createFoldersRepository({ db });
 
       await ensureUserIsInOrganization({ userId, organizationId, organizationsRepository });
+
+      if (folder !== 'all' && folder !== 'root') {
+        const { folder: foundFolder } = await foldersRepository.getFolderById({
+          folderId: folder,
+          organizationId,
+        });
+
+        if (!foundFolder) {
+          throw createFolderNotFoundError();
+        }
+      }
 
       const { documents, documentsCount } = await searchOrganizationDocuments({
         organizationId,
         searchQuery,
         pageIndex,
         pageSize,
+        folder,
         sort: { field: sortField, order: sortOrder },
         documentSearchServices,
       });

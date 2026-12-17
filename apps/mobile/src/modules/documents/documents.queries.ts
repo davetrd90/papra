@@ -24,13 +24,21 @@ export function organizationDocumentsInfiniteQueryOptions({
   organizationId,
   apiClient,
   searchQuery,
+  folder = 'all',
 }: {
   organizationId: string | null;
   apiClient: ApiClient;
   searchQuery?: string;
+  folder?: string;
 }) {
   return infiniteQueryOptions({
-    queryKey: ['organizations', organizationId, 'documents', 'infinite', { searchQuery, pageSize }],
+    queryKey: [
+      'organizations',
+      organizationId,
+      'documents',
+      'infinite',
+      { searchQuery, pageSize, folder },
+    ],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       if (!organizationId) {
@@ -43,6 +51,7 @@ export function organizationDocumentsInfiniteQueryOptions({
         searchQuery,
         pageIndex: pageParam,
         pageSize,
+        ...(folder !== 'all' ? { folder } : {}),
       });
     },
     getNextPageParam: (lastPage, _pages, lastPageParam) => {

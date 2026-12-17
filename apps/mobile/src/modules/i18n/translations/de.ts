@@ -313,4 +313,27 @@ export const de = {
       },
     },
   },
+  folders: {
+    all: 'Alle Dokumente',
+    root: 'Nicht abgelegt',
+    newFolder: 'Neuer Ordner',
+    newSubfolder: 'Neuer Unterordner',
+    rename: 'Ordner umbenennen',
+    move: 'Ordner verschieben',
+    delete: 'Ordner löschen',
+    deleteTitle: 'Ordner löschen?',
+    deleteMessage: ({ name, destination }: { name: string; destination: string }) =>
+      `Dokumente und Unterordner in „${name}“ werden nach ${destination} verschoben. Es werden keine Dateien gelöscht.`,
+    moveDocuments: 'In Ordner verschieben',
+    namePlaceholder: 'Ordnername',
+    nameRequired: 'Bitte gib einen Ordnernamen ein',
+    createFailed: 'Der Ordner konnte nicht erstellt werden',
+    updateFailed: 'Der Ordner konnte nicht aktualisiert werden',
+    deleteFailed: 'Der Ordner konnte nicht gelöscht werden',
+    moveFailed: 'Die Dokumente konnten nicht verschoben werden',
+    empty: 'Keine Dokumente in diesem Ordner',
+    documentCount: ({ count }: { count: number }) =>
+      count === 1 ? '1 Dokument' : `${count} Dokumente`,
+    back: 'Zurück',
+  },
 } satisfies AppMessages;

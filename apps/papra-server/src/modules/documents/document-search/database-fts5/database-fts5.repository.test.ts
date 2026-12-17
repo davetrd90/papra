@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { createInMemoryDatabase } from '../../../app/database/database.test-utils';
+import { eq } from 'drizzle-orm';
+import { foldersTable } from '../../../folders/folders.table';
 import { documentsTable } from '../../documents.table';
 import { createDocumentSearchRepository } from './database-fts5.repository';
 
@@ -2623,5 +2625,78 @@ describe('database-fts5 repository', () => {
         expect(results).to.have.length(0);
       });
     });
+  });
+});
+
+describe('searchOrganizationDocuments folder filter', () => {
+  test('returns every document, one folder, or only unfiled documents', async () => {
+    const { db } = await createInMemoryDatabase({
+      organizations: [{ id: 'org_1', name: 'Organization 1' }],
+      documents: [
+        {
+          id: 'doc_filed',
+          organizationId: 'org_1',
+          name: 'Filed',
+          originalName: 'filed.pdf',
+          content: '',
+          originalStorageKey: 'filed',
+          mimeType: 'application/pdf',
+          originalSha256Hash: 'hash-filed',
+        },
+        {
+          id: 'doc_other',
+          organizationId: 'org_1',
+          name: 'Other',
+          originalName: 'other.pdf',
+          content: '',
+          originalStorageKey: 'other',
+          mimeType: 'application/pdf',
+          originalSha256Hash: 'hash-other',
+        },
+        {
+          id: 'doc_root',
+          organizationId: 'org_1',
+          name: 'Root',
+          originalName: 'root.pdf',
+          content: '',
+          originalStorageKey: 'root',
+          mimeType: 'application/pdf',
+          originalSha256Hash: 'hash-root',
+        },
+      ],
+    });
+
+    const [folder] = await db
+      .insert(foldersTable)
+      .values({ id: 'fld_111111111111111111111111', organizationId: 'org_1', name: 'Taxes' })
+      .returning();
+
+    await db
+      .update(documentsTable)
+      .set({ folderId: folder!.id })
+      .where(eq(documentsTable.id, 'doc_filed'));
+
+    const documentsSearchRepository = createDocumentSearchRepository({ db });
+    const search = async (folderFilter: string) =>
+      documentsSearchRepository.searchOrganizationDocuments({
+        organizationId: 'org_1',
+        searchQuery: '',
+        pageIndex: 0,
+        pageSize: 10,
+        folder: folderFilter,
+      });
+
+    expect((await search('all')).documents.map((document) => document.id).toSorted()).to.eql([
+      'doc_filed',
+      'doc_other',
+      'doc_root',
+    ]);
+    expect((await search(folder!.id)).documents.map((document) => document.id)).to.eql([
+      'doc_filed',
+    ]);
+    expect((await search('root')).documents.map((document) => document.id).toSorted()).to.eql([
+      'doc_other',
+      'doc_root',
+    ]);
   });
 });

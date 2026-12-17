@@ -310,4 +310,27 @@ export const fr = {
       },
     },
   },
+  folders: {
+    all: 'Tous les documents',
+    root: 'Non classés',
+    newFolder: 'Nouveau dossier',
+    newSubfolder: 'Nouveau sous-dossier',
+    rename: 'Renommer le dossier',
+    move: 'Déplacer le dossier',
+    delete: 'Supprimer le dossier',
+    deleteTitle: 'Supprimer le dossier ?',
+    deleteMessage: ({ name, destination }: { name: string; destination: string }) =>
+      `Les documents et sous-dossiers de « ${name} » seront déplacés vers ${destination}. Aucun fichier n’est supprimé.`,
+    moveDocuments: 'Déplacer vers un dossier',
+    namePlaceholder: 'Nom du dossier',
+    nameRequired: 'Saisissez un nom de dossier',
+    createFailed: 'Impossible de créer le dossier',
+    updateFailed: 'Impossible de modifier le dossier',
+    deleteFailed: 'Impossible de supprimer le dossier',
+    moveFailed: 'Impossible de déplacer les documents',
+    empty: 'Aucun document dans ce dossier',
+    documentCount: ({ count }: { count: number }) =>
+      count === 1 ? '1 document' : `${count} documents`,
+    back: 'Retour',
+  },
 } satisfies AppMessages;

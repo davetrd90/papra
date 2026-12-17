@@ -1,6 +1,8 @@
+import type { FolderLocation } from '@/modules/folders/folders.models';
 import type { ThemeColors } from '@/modules/ui/theme.constants';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -19,6 +21,17 @@ import { OrganizationPickerDrawer } from '@/modules/organizations/components/org
 import { useOrganizations } from '@/modules/organizations/organizations.provider';
 import { Icon } from '@/modules/ui/components/icon';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
+import { FolderHeader } from '@/modules/folders/components/folder-header';
+import { FolderNameDialog } from '@/modules/folders/components/folder-name-dialog';
+import { descendantFolderIds, flattenFolders } from '@/modules/folders/folders.models';
+import {
+  createFolder,
+  deleteFolder,
+  fetchOrganizationFolders,
+  updateFolder,
+} from '@/modules/folders/folders.services';
+import { BottomDrawer } from '@/modules/ui/components/bottom-drawer';
+import { useAlert } from '@/modules/ui/providers/alert-provider';
 import { useDocuments } from '../hooks/use-documents.hook';
 import { syncUnsyncedDocuments } from '../documents.sync.services';
 
@@ -28,17 +41,135 @@ export function DocumentsListScreen() {
   const apiClient = useApiClient();
   const { currentOrganizationId, isLoading: isLoadingOrganizations } = useOrganizations();
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
-  const documentsQuery = useDocuments();
+  const [location, setLocation] = useState<FolderLocation>('all');
+  const [nameDialog, setNameDialog] = useState<'create' | 'rename' | undefined>();
+  const [isMovingFolder, setIsMovingFolder] = useState(false);
+  const queryClient = useQueryClient();
+  const { showAlert } = useAlert();
+  const foldersQuery = useQuery({
+    queryKey: ['organizations', currentOrganizationId, 'folders'],
+    queryFn: async () =>
+      fetchOrganizationFolders({ organizationId: currentOrganizationId ?? '', apiClient }),
+    enabled: currentOrganizationId != null,
+  });
+  const documentsQuery = useDocuments({ folder: location });
   const { view, setView } = useDocumentsView();
+  const folders = foldersQuery.data?.folders ?? [];
+  const currentFolder =
+    location === 'all' || location === 'root'
+      ? undefined
+      : folders.find((folder) => folder.id === location);
+
+  useEffect(() => {
+    setLocation('all');
+  }, [currentOrganizationId]);
+
+  useEffect(() => {
+    if (location === 'all' || location === 'root' || foldersQuery.data == null) {
+      return;
+    }
+
+    if (!foldersQuery.data.folders.some((folder) => folder.id === location)) {
+      setLocation('all');
+    }
+  }, [foldersQuery.data, location]);
 
   const styles = createStyles({ themeColors });
 
+  const refreshFolders = async () => {
+    if (currentOrganizationId == null) {
+      return;
+    }
+
+    await queryClient.invalidateQueries({
+      queryKey: ['organizations', currentOrganizationId],
+    });
+  };
+
   const onRefresh = async () => {
-    await documentsQuery.refetch();
+    await Promise.all([documentsQuery.refetch(), foldersQuery.refetch()]);
     if (currentOrganizationId != null) {
       void syncUnsyncedDocuments({ organizationId: currentOrganizationId, apiClient });
     }
   };
+
+  const saveFolderName = async (name: string) => {
+    if (currentOrganizationId == null) {
+      return;
+    }
+
+    try {
+      if (nameDialog === 'rename' && currentFolder) {
+        await updateFolder({
+          organizationId: currentOrganizationId,
+          folderId: currentFolder.id,
+          name,
+          apiClient,
+        });
+      } else {
+        await createFolder({
+          organizationId: currentOrganizationId,
+          name,
+          parentId: currentFolder?.id ?? null,
+          apiClient,
+        });
+      }
+      setNameDialog(undefined);
+      await refreshFolders();
+    } catch {
+      showAlert({
+        title: t.common.error,
+        message: nameDialog === 'rename' ? t.folders.updateFailed : t.folders.createFailed,
+      });
+    }
+  };
+
+  const removeCurrentFolder = () => {
+    if (!currentFolder || currentOrganizationId == null) {
+      return;
+    }
+
+    const destination =
+      folders.find((folder) => folder.id === currentFolder.parentId)?.name ?? t.folders.root;
+    showAlert({
+      title: t.folders.deleteTitle,
+      message: t.folders.deleteMessage({ name: currentFolder.name, destination }),
+      buttons: [
+        { text: t.common.cancel, style: 'cancel' },
+        {
+          text: t.folders.delete,
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await deleteFolder({
+                  organizationId: currentOrganizationId,
+                  folderId: currentFolder.id,
+                  apiClient,
+                });
+                setLocation(currentFolder.parentId ?? 'root');
+                await refreshFolders();
+              } catch {
+                showAlert({ title: t.common.error, message: t.folders.deleteFailed });
+              }
+            })();
+          },
+        },
+      ],
+    });
+  };
+
+  const blockedMoveIds = currentFolder
+    ? new Set([currentFolder.id, ...descendantFolderIds({ folders, folderId: currentFolder.id })])
+    : new Set<string>();
+  const moveTargets = [
+    { id: null as string | null, name: t.folders.root, depth: 0 },
+    ...flattenFolders({ folders }).map(({ folder, depth }) => ({
+      id: folder.id,
+      name: folder.name,
+      depth,
+    })),
+  ];
 
   if (isLoadingOrganizations) {
     return (
@@ -104,15 +235,26 @@ export function DocumentsListScreen() {
         </View>
       ) : (
         <DocumentsList
-          key={currentOrganizationId}
+          key={`${currentOrganizationId ?? ''}:${location}`}
           documents={documentsQuery.documents}
           onLoadMore={documentsQuery.loadMore}
           isFetchingNextPage={documentsQuery.isFetchingNextPage}
           isFetchNextPageError={documentsQuery.isFetchNextPageError}
           view={view}
+          header={
+            <FolderHeader
+              folders={folders}
+              location={location}
+              onSelect={setLocation}
+              onCreate={() => setNameDialog('create')}
+              onRename={() => setNameDialog('rename')}
+              onMove={() => setIsMovingFolder(true)}
+              onDelete={removeCurrentFolder}
+            />
+          }
           emptyState={{
-            title: t.documents.emptyTitle,
-            subtitle: t.documents.emptySubtitle,
+            title: location === 'all' ? t.documents.emptyTitle : t.folders.empty,
+            subtitle: location === 'all' ? t.documents.emptySubtitle : undefined,
           }}
           refreshControl={
             <RefreshControl refreshing={documentsQuery.isRefetching} onRefresh={onRefresh} />
@@ -124,6 +266,51 @@ export function DocumentsListScreen() {
         visible={isDrawerVisible}
         onClose={() => setIsDrawerVisible(false)}
       />
+      <FolderNameDialog
+        visible={nameDialog != null}
+        title={nameDialog === 'rename' ? t.folders.rename : t.folders.newFolder}
+        defaultName={nameDialog === 'rename' ? (currentFolder?.name ?? '') : ''}
+        onCancel={() => setNameDialog(undefined)}
+        onConfirm={(name) => void saveFolderName(name)}
+      />
+      <BottomDrawer visible={isMovingFolder} onClose={() => setIsMovingFolder(false)}>
+        <Text style={styles.moveTitle}>{t.folders.move}</Text>
+        {moveTargets.map((target) => (
+          <TouchableOpacity
+            key={target.id ?? 'root'}
+            style={[styles.moveRow, { paddingLeft: 16 + target.depth * 16 }]}
+            disabled={target.id != null && blockedMoveIds.has(target.id)}
+            onPress={() => {
+              if (!currentFolder || currentOrganizationId == null) {
+                return;
+              }
+              void (async () => {
+                try {
+                  await updateFolder({
+                    organizationId: currentOrganizationId,
+                    folderId: currentFolder.id,
+                    parentId: target.id,
+                    apiClient,
+                  });
+                  setIsMovingFolder(false);
+                  await refreshFolders();
+                } catch {
+                  showAlert({ title: t.common.error, message: t.folders.updateFailed });
+                }
+              })();
+            }}
+          >
+            <Text
+              style={[
+                styles.moveText,
+                target.id != null && blockedMoveIds.has(target.id) ? styles.moveDisabled : null,
+              ]}
+            >
+              {target.name}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </BottomDrawer>
     </SafeAreaView>
   );
 }
@@ -202,6 +389,24 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     },
     searchButtonText: {
       fontSize: 16,
+      color: themeColors.mutedForeground,
+    },
+    moveTitle: {
+      fontSize: 18,
+      fontWeight: '600',
+      color: themeColors.foreground,
+      paddingHorizontal: 16,
+      paddingBottom: 8,
+    },
+    moveRow: {
+      paddingVertical: 12,
+      paddingRight: 16,
+    },
+    moveText: {
+      fontSize: 16,
+      color: themeColors.foreground,
+    },
+    moveDisabled: {
       color: themeColors.mutedForeground,
     },
   });

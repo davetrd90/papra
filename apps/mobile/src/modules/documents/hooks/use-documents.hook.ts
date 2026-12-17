@@ -4,7 +4,10 @@ import { useApiClient } from '@/modules/api/providers/api.provider';
 import { useOrganizations } from '@/modules/organizations/organizations.provider';
 import { organizationDocumentsInfiniteQueryOptions } from '../documents.queries';
 
-export function useDocuments({ searchQuery }: { searchQuery?: string } = {}) {
+export function useDocuments({
+  searchQuery,
+  folder = 'all',
+}: { searchQuery?: string; folder?: string } = {}) {
   const apiClient = useApiClient();
   const { currentOrganizationId } = useOrganizations();
   const query = useInfiniteQuery(
@@ -12,6 +15,7 @@ export function useDocuments({ searchQuery }: { searchQuery?: string } = {}) {
       organizationId: currentOrganizationId,
       apiClient,
       searchQuery,
+      folder,
     }),
   );
 

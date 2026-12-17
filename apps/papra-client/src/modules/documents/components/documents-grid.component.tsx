@@ -14,6 +14,7 @@ import { createDocumentPreview } from '../document-previews.composables';
 import { getDocumentTextExcerpt, isImageDocument } from '../document-previews.models';
 import { getDocumentNameExtension, getDocumentNameWithoutExtension } from '../document.models';
 import { DOCUMENT_ID_ATTRIBUTE } from '../documents-keyboard.composables';
+import { DocumentManagementDropdown } from './document-management-dropdown.component';
 import { DocumentTypeTile } from './document-thumbnail.component';
 
 // Controls revealed on hover (always visible on devices without hover, and when keyboard focused)
@@ -161,16 +162,19 @@ const DocumentCard: Component<{
           {formatBytes({ bytes: props.document.originalSize, base: 1000 })}
         </div>
 
-        <div class="relative z-10 flex h-6 flex-nowrap items-center gap-1 overflow-hidden">
-          <For each={props.document.tags}>
-            {(tag) => (
-              <TagLink
-                {...tag}
-                organizationId={props.document.organizationId}
-                class="shrink-0 px-2 py-0.5 text-xs text-muted-foreground"
-              />
-            )}
-          </For>
+        <div class="relative z-10 flex min-h-6 items-center gap-1">
+          <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden">
+            <For each={props.document.tags}>
+              {(tag) => (
+                <TagLink
+                  {...tag}
+                  organizationId={props.document.organizationId}
+                  class="shrink-0 px-2 py-0.5 text-xs text-muted-foreground"
+                />
+              )}
+            </For>
+          </div>
+          <DocumentManagementDropdown document={props.document} />
         </div>
       </div>
     </div>

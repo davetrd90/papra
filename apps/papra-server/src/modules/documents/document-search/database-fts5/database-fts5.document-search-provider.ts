@@ -13,7 +13,7 @@ export function createDatabaseFts5DocumentSearchServices({
   return {
     name: DATABASE_FTS5_DOCUMENT_SEARCH_PROVIDER_NAME,
 
-    searchDocuments: async ({ searchQuery, organizationId, pageIndex, pageSize, sort }) => {
+    searchDocuments: async ({ searchQuery, organizationId, pageIndex, pageSize, sort, folder }) => {
       const { documents, documentsCount } =
         await documentsSearchRepository.searchOrganizationDocuments({
           organizationId,
@@ -21,6 +21,7 @@ export function createDatabaseFts5DocumentSearchServices({
           pageIndex,
           pageSize,
           sort,
+          folder,
         });
 
       return {

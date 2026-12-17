@@ -4,6 +4,7 @@ import type { AuthClient } from '../auth/auth.client';
 import type { Document } from './documents.types';
 import * as FileSystem from 'expo-file-system/legacy';
 import { coerceDates } from '../api/api.models';
+import { joinServerUrl } from '../config/config.models';
 import { configLocalStorage } from '../config/config.local-storage';
 
 export function getFormData(pojo: Record<string, string | FormDataValue | Blob>): FormData {
@@ -47,6 +48,7 @@ export async function fetchOrganizationDocuments({
   searchQuery,
   sortField,
   sortOrder,
+  folder,
 
   apiClient,
 }: {
@@ -56,6 +58,7 @@ export async function fetchOrganizationDocuments({
   searchQuery?: string;
   sortField?: 'createdAt' | 'updatedAt' | 'name' | 'documentDate';
   sortOrder?: 'asc' | 'desc';
+  folder?: string;
 
   apiClient: ApiClient;
 }) {
@@ -71,6 +74,7 @@ export async function fetchOrganizationDocuments({
       pageSize,
       sortField,
       sortOrder,
+      ...(folder && folder !== 'all' ? { folder } : {}),
     },
   });
 
@@ -148,7 +152,10 @@ export async function fetchDocumentFile({
 
   const { baseUrl, customHeaders } = apiServerConfig;
   const cookies = authClient.getCookie();
-  const uri = `${baseUrl}/api/organizations/${organizationId}/documents/${document.id}/file`;
+  const uri = joinServerUrl({
+    baseUrl,
+    path: `/api/organizations/${organizationId}/documents/${document.id}/file`,
+  });
   const headers = {
     ...customHeaders,
     'Cookie': cookies,

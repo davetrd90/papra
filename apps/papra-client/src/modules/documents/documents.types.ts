@@ -21,6 +21,7 @@ export type Document = {
   // First characters of the extracted content, returned by the documents lists
   contentExcerpt?: string;
   notes?: string;
+  folderId?: string | null;
   tags: Tag[];
   customProperties?: DocumentCustomProperty[];
   // Not returned by the create and update endpoints, a missing status is treated as pending

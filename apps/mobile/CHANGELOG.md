@@ -1,5 +1,12 @@
 # @papra/mobile
 
+## 1.2.0
+
+### Minor Changes
+
+- Browse folders and subfolders, create, rename, move, and delete them without deleting documents, and move documents into a folder or back to Unfiled. Grid and list views both stay available inside a folder.
+- Opening a PDF no longer fails when the saved server URL has a trailing slash. The app strips trailing slashes when the URL is entered, when it is stored, and when file and preview URLs are built.
+
 ## 1.1.0
 
 ### Minor Changes

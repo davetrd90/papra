@@ -1,4 +1,5 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { foldersTable } from '../folders/folders.table';
 import { organizationsTable } from '../organizations/organizations.table';
 import { createPrimaryKeyField, createTimestampColumns } from '../shared/db/columns.helpers';
 import { usersTable } from '../users/users.table';
@@ -26,6 +27,10 @@ export const documentsTable = sqliteTable('documents', {
   content: text('content').notNull().default(''),
   documentDate: integer('document_date', { mode: 'timestamp_ms' }),
   notes: text('notes'),
+  folderId: text('folder_id').references(() => foldersTable.id, {
+    onDelete: 'set null',
+    onUpdate: 'cascade',
+  }),
 
   fileEncryptionKeyWrapped: text('file_encryption_key_wrapped'), // The wrapped encryption key
   fileEncryptionKekVersion: text('file_encryption_kek_version'), // The key encryption key version used to encrypt the file encryption key

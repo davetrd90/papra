@@ -4,7 +4,7 @@ import type { Database } from '../../../app/database/database.types';
 import type { DocumentSearchSort, DocumentSearchSortField } from '../document-search.constants';
 import type { CustomPropertyDefinition } from './query-builder/query-builder.custom-properties';
 import { parseSearchQuery } from '@papra/search-parser';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { documentsTable } from '../../documents.table';
 import { buildQueryFromExpression } from './query-builder/query-builder';
 
@@ -43,6 +43,18 @@ export function makeSearchWhereClause({
     ),
     issues: [...parsedIssues, ...issues],
   };
+}
+
+export function makeFolderFilterClause({ folder = 'all' }: { folder?: string }) {
+  if (folder === 'all') {
+    return undefined;
+  }
+
+  if (folder === 'root') {
+    return isNull(documentsTable.folderId);
+  }
+
+  return eq(documentsTable.folderId, folder);
 }
 
 const sortableColumnsByField: Record<DocumentSearchSortField, SQLiteColumn | SQL> = {

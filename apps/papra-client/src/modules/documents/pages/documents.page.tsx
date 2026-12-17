@@ -2,15 +2,19 @@ import type { RowSelectionState, SortingState } from '@tanstack/solid-table';
 import type { Component, Setter } from 'solid-js';
 import type { BatchTargetFilter } from '../documents-batch.services';
 import type { DocumentSearchSortField, DocumentSearchSortOrder } from '../documents.constants';
-import { useParams } from '@solidjs/router';
+import { useParams, useSearchParams } from '@solidjs/router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/solid-query';
 import { createEffect, createMemo, createSignal, on, Show, Suspense } from 'solid-js';
 import { CreateDocumentViewModal } from '@/modules/document-views/components/document-view-modals';
+import { FoldersBrowser } from '@/modules/folders/components/folders-browser.component';
+import { MoveDocumentsDialog } from '@/modules/folders/components/move-documents-dialog.component';
+import { normalizeFolderParam } from '@/modules/folders/folders.models';
 import { useI18n } from '@/modules/i18n/i18n.provider';
 import { useConfirmModal } from '@/modules/shared/confirm';
 import { createParamSynchronizedPagination } from '@/modules/shared/pagination/query-synchronized-pagination';
 import { queryClient } from '@/modules/shared/query/query-client';
 import { createParamSynchronizedSignal } from '@/modules/shared/signals/params';
+import { asSingleParam } from '@/modules/shared/utils/query-params';
 import { resolveSetterValue } from '@/modules/shared/signals/setters';
 import { cn } from '@/modules/shared/style/cn';
 import { useDebounce } from '@/modules/shared/utils/timing';
@@ -62,6 +66,18 @@ export const DocumentsPage: Component = () => {
   const [getRowSelection, setInternalRowSelection] = createSignal<RowSelectionState>({});
   const [getSelectAllMatchingQuery, setSelectAllMatchingQuery] = createSignal(false);
   const [getTagDialogOpen, setTagDialogOpen] = createSignal(false);
+  const [getMoveDialogOpen, setMoveDialogOpen] = createSignal(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const getFolder = () => normalizeFolderParam(asSingleParam(searchParams.folder));
+  const setFolder = (folder: string) => {
+    setSearchParams(
+      {
+        folder: folder === 'all' ? undefined : folder,
+        page: undefined,
+      },
+      { replace: true },
+    );
+  };
 
   const [getSortField, setSortField] = createParamSynchronizedSignal<DocumentSearchSortField>({
     paramKey: 'sortField',
@@ -104,6 +120,7 @@ export const DocumentsPage: Component = () => {
       debouncedSearchQuery(),
       getSortField(),
       getSortOrder(),
+      getFolder(),
     ],
     queryFn: async () =>
       fetchOrganizationDocuments({
@@ -111,6 +128,7 @@ export const DocumentsPage: Component = () => {
         searchQuery: debouncedSearchQuery(),
         sortField: getSortField(),
         sortOrder: getSortOrder(),
+        folder: getFolder(),
         ...getPagination(),
       }),
     placeholderData: keepPreviousData,
@@ -161,7 +179,10 @@ export const DocumentsPage: Component = () => {
   });
 
   const canPromoteToAllMatching = () =>
-    isAllPageSelected() && hasMoreThanPage() && !getSelectAllMatchingQuery();
+    getFolder() === 'all' &&
+    isAllPageSelected() &&
+    hasMoreThanPage() &&
+    !getSelectAllMatchingQuery();
 
   function clearSelection() {
     setRowSelection({});
@@ -288,233 +309,260 @@ export const DocumentsPage: Component = () => {
 
   return (
     <div class="px-4 py-6 mt-2 pb-32 sm:p-6 sm:mt-4">
-      <Suspense>
-        {documentsQuery.data?.documents?.length === 0 && debouncedSearchQuery().length === 0 ? (
-          <>
-            <h2 class="text-xl font-bold ">{t('documents.list.no-documents.title')}</h2>
+      <FoldersBrowser
+        organizationId={params.organizationId}
+        location={getFolder()}
+        onLocationChange={setFolder}
+      >
+        <Suspense>
+          {documentsQuery.data?.documents?.length === 0 && debouncedSearchQuery().length === 0 ? (
+            <>
+              <h2 class="text-xl font-bold ">{t('documents.list.no-documents.title')}</h2>
 
-            <p class="text-muted-foreground mt-1 mb-6">
-              {t('documents.list.no-documents.description')}
-            </p>
+              <p class="text-muted-foreground mt-1 mb-6">
+                {getFolder() === 'all'
+                  ? t('documents.list.no-documents.description')
+                  : t('folders.empty-documents')}
+              </p>
 
-            <DocumentUploadArea />
-          </>
-        ) : (
-          <>
-            <h2 class="text-xl font-bold mb-4">{t('documents.list.title')}</h2>
+              <DocumentUploadArea />
+            </>
+          ) : (
+            <>
+              <h2 class="text-xl font-bold mb-4">{t('documents.list.title')}</h2>
 
-            <div class="flex flex-wrap items-center gap-3">
-              <div class="flex items-center max-w-md flex-1">
-                <TextFieldRoot class="flex-1">
-                  <TextField
-                    type="search"
-                    name="search"
-                    placeholder={t('documents.list.search.placeholder')}
-                    value={getSearchQuery()}
-                    onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                    class="pr-9"
-                    autofocus
-                  />
-                </TextFieldRoot>
-
-                <Show when={getSearchQuery().length > 0}>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    class="size-6 ml--8"
-                    disabled={documentsQuery.isFetching}
-                    onClick={() => setSearchQuery('')}
-                    aria-label={documentsQuery.isFetching ? 'Loading' : 'Clear search'}
-                  >
-                    <div
-                      class={cn(
-                        'text-muted-foreground',
-                        documentsQuery.isFetching ? 'i-tabler-loader-2 animate-spin' : 'i-tabler-x',
-                      )}
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center max-w-md flex-1">
+                  <TextFieldRoot class="flex-1">
+                    <TextField
+                      type="search"
+                      name="search"
+                      placeholder={t('documents.list.search.placeholder')}
+                      value={getSearchQuery()}
+                      onInput={(e) => setSearchQuery(e.currentTarget.value)}
+                      class="pr-9"
+                      autofocus
                     />
-                  </Button>
-                </Show>
-              </div>
+                  </TextFieldRoot>
 
-              <Show when={getSearchQuery().length > 0}>
-                <CreateDocumentViewModal
-                  organizationId={params.organizationId}
-                  initialValues={{ query: debouncedSearchQuery() }}
-                >
-                  {(triggerProps) => (
-                    <Button
-                      variant="outline"
-                      title={t('document-views.save-as-view')}
-                      {...triggerProps}
-                    >
-                      <div class="i-tabler-layout-list size-4 mr-1.5" />
-                      {t('document-views.save-as-view')}
-                    </Button>
-                  )}
-                </CreateDocumentViewModal>
-              </Show>
-
-              <div class="ml-auto">
-                <DocumentsViewToggle
-                  view={viewPreference.getView()}
-                  onViewChange={viewPreference.setView}
-                  isSavedForTag={viewPreference.hasTagOverride()}
-                />
-              </div>
-            </div>
-
-            <div class="mb-4 mt-2 ml-2 min-h-8 flex items-center">
-              <Show
-                when={showToolbar()}
-                fallback={
-                  <span class="text-sm text-muted-foreground">
-                    <Show
-                      when={debouncedSearchQuery().length > 0}
-                      fallback={t('documents.list.search.total-count-no-query', {
-                        count: documentsQuery.data?.documentsCount ?? 0,
-                      })}
-                    >
-                      {t('documents.list.search.total-count-with-query', {
-                        count: documentsQuery.data?.documentsCount ?? 0,
-                      })}
-                    </Show>
-                  </span>
-                }
-              >
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm flex-1">
-                  <span class="font-medium">
-                    <Show
-                      when={getSelectAllMatchingQuery()}
-                      fallback={t('documents.list.batch.selected-count', {
-                        count: getEffectiveCount(),
-                      })}
-                    >
-                      <Show
-                        when={debouncedSearchQuery().length > 0}
-                        fallback={t('documents.list.batch.all-selected', {
-                          count: getEffectiveCount(),
-                        })}
-                      >
-                        {t('documents.list.batch.all-matching-selected', {
-                          count: getEffectiveCount(),
-                        })}
-                      </Show>
-                    </Show>
-                  </span>
-
-                  <Show when={canPromoteToAllMatching()}>
-                    <Button
-                      variant="link"
-                      size="sm"
-                      class="h-auto p-0"
-                      onClick={() => setSelectAllMatchingQuery(true)}
-                    >
-                      <Show
-                        when={debouncedSearchQuery().length > 0}
-                        fallback={t('documents.list.batch.select-all', {
-                          count: documentsQuery.data?.documentsCount ?? 0,
-                        })}
-                      >
-                        {t('documents.list.batch.select-all-matching', {
-                          count: documentsQuery.data?.documentsCount ?? 0,
-                        })}
-                      </Show>
-                    </Button>
-                  </Show>
-
-                  <div class="flex items-center gap-2 ml-auto">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setTagDialogOpen(true)}
-                      disabled={tagMutation.isPending || trashMutation.isPending}
-                    >
-                      <div class="i-tabler-tag size-4 mr-2" />
-                      {t('documents.list.batch.tag-action')}
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleBatchTrash}
-                      isLoading={trashMutation.isPending}
-                      disabled={tagMutation.isPending}
-                      class="text-red-500 hover:text-red-600"
-                    >
-                      <div class="i-tabler-trash size-4 mr-2" />
-                      {t('documents.list.batch.trash-action')}
-                    </Button>
-
+                  <Show when={getSearchQuery().length > 0}>
                     <Button
                       variant="ghost"
                       size="icon"
-                      class="size-8"
-                      onClick={clearSelection}
-                      disabled={tagMutation.isPending || trashMutation.isPending}
-                      aria-label={t('documents.list.batch.clear')}
+                      class="size-6 ml--8"
+                      disabled={documentsQuery.isFetching}
+                      onClick={() => setSearchQuery('')}
+                      aria-label={documentsQuery.isFetching ? 'Loading' : 'Clear search'}
                     >
-                      <div class="i-tabler-x size-4" />
+                      <div
+                        class={cn(
+                          'text-muted-foreground',
+                          documentsQuery.isFetching
+                            ? 'i-tabler-loader-2 animate-spin'
+                            : 'i-tabler-x',
+                        )}
+                      />
                     </Button>
-                  </div>
+                  </Show>
                 </div>
+
+                <Show when={getSearchQuery().length > 0}>
+                  <CreateDocumentViewModal
+                    organizationId={params.organizationId}
+                    initialValues={{ query: debouncedSearchQuery() }}
+                  >
+                    {(triggerProps) => (
+                      <Button
+                        variant="outline"
+                        title={t('document-views.save-as-view')}
+                        {...triggerProps}
+                      >
+                        <div class="i-tabler-layout-list size-4 mr-1.5" />
+                        {t('document-views.save-as-view')}
+                      </Button>
+                    )}
+                  </CreateDocumentViewModal>
+                </Show>
+
+                <div class="ml-auto">
+                  <DocumentsViewToggle
+                    view={viewPreference.getView()}
+                    onViewChange={viewPreference.setView}
+                    isSavedForTag={viewPreference.hasTagOverride()}
+                  />
+                </div>
+              </div>
+
+              <div class="mb-4 mt-2 ml-2 min-h-8 flex items-center">
+                <Show
+                  when={showToolbar()}
+                  fallback={
+                    <span class="text-sm text-muted-foreground">
+                      <Show
+                        when={debouncedSearchQuery().length > 0}
+                        fallback={t('documents.list.search.total-count-no-query', {
+                          count: documentsQuery.data?.documentsCount ?? 0,
+                        })}
+                      >
+                        {t('documents.list.search.total-count-with-query', {
+                          count: documentsQuery.data?.documentsCount ?? 0,
+                        })}
+                      </Show>
+                    </span>
+                  }
+                >
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm flex-1">
+                    <span class="font-medium">
+                      <Show
+                        when={getSelectAllMatchingQuery()}
+                        fallback={t('documents.list.batch.selected-count', {
+                          count: getEffectiveCount(),
+                        })}
+                      >
+                        <Show
+                          when={debouncedSearchQuery().length > 0}
+                          fallback={t('documents.list.batch.all-selected', {
+                            count: getEffectiveCount(),
+                          })}
+                        >
+                          {t('documents.list.batch.all-matching-selected', {
+                            count: getEffectiveCount(),
+                          })}
+                        </Show>
+                      </Show>
+                    </span>
+
+                    <Show when={canPromoteToAllMatching()}>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        class="h-auto p-0"
+                        onClick={() => setSelectAllMatchingQuery(true)}
+                      >
+                        <Show
+                          when={debouncedSearchQuery().length > 0}
+                          fallback={t('documents.list.batch.select-all', {
+                            count: documentsQuery.data?.documentsCount ?? 0,
+                          })}
+                        >
+                          {t('documents.list.batch.select-all-matching', {
+                            count: documentsQuery.data?.documentsCount ?? 0,
+                          })}
+                        </Show>
+                      </Button>
+                    </Show>
+
+                    <div class="flex items-center gap-2 ml-auto">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setMoveDialogOpen(true)}
+                        disabled={getSelectAllMatchingQuery() || getSelectedIds().length === 0}
+                      >
+                        <div class="i-tabler-folder-symlink size-4 mr-2" />
+                        {t('documents.list.batch.move-action')}
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setTagDialogOpen(true)}
+                        disabled={tagMutation.isPending || trashMutation.isPending}
+                      >
+                        <div class="i-tabler-tag size-4 mr-2" />
+                        {t('documents.list.batch.tag-action')}
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleBatchTrash}
+                        isLoading={trashMutation.isPending}
+                        disabled={tagMutation.isPending}
+                        class="text-red-500 hover:text-red-600"
+                      >
+                        <div class="i-tabler-trash size-4 mr-2" />
+                        {t('documents.list.batch.trash-action')}
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        class="size-8"
+                        onClick={clearSelection}
+                        disabled={tagMutation.isPending || trashMutation.isPending}
+                        aria-label={t('documents.list.batch.clear')}
+                      >
+                        <div class="i-tabler-x size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </Show>
+              </div>
+
+              <Show
+                when={
+                  debouncedSearchQuery().length > 0 && documentsQuery.data?.documents.length === 0
+                }
+              >
+                <p class="text-muted-foreground mt-1 mb-6">{t('documents.list.no-results')}</p>
               </Show>
-            </div>
 
-            <Show
-              when={
-                debouncedSearchQuery().length > 0 && documentsQuery.data?.documents.length === 0
-              }
-            >
-              <p class="text-muted-foreground mt-1 mb-6">{t('documents.list.no-results')}</p>
-            </Show>
+              <DocumentsPaginatedList
+                documents={documentsQuery.data?.documents ?? []}
+                documentsCount={documentsQuery.data?.documentsCount ?? 0}
+                getPagination={getPagination}
+                setPagination={setPagination}
+                enableBatchSelection
+                getRowSelection={getRowSelection}
+                setRowSelection={setRowSelection}
+                getSorting={getSorting}
+                setSorting={setSorting}
+                view={viewPreference.getView()}
+                focusedDocumentId={keyboardNavigation.getFocusedId()}
+                onQuickLook={openQuickLook}
+                extraColumns={[
+                  tagsColumn,
+                  documentDateColumn,
+                  createdAtColumn,
+                  standardActionsColumn,
+                ]}
+              />
 
-            <DocumentsPaginatedList
-              documents={documentsQuery.data?.documents ?? []}
-              documentsCount={documentsQuery.data?.documentsCount ?? 0}
-              getPagination={getPagination}
-              setPagination={setPagination}
-              enableBatchSelection
-              getRowSelection={getRowSelection}
-              setRowSelection={setRowSelection}
-              getSorting={getSorting}
-              setSorting={setSorting}
-              view={viewPreference.getView()}
-              focusedDocumentId={keyboardNavigation.getFocusedId()}
-              onQuickLook={openQuickLook}
-              extraColumns={[
-                tagsColumn,
-                documentDateColumn,
-                createdAtColumn,
-                standardActionsColumn,
-              ]}
-            />
+              <DocumentQuickLook
+                documents={documentsQuery.data?.documents ?? []}
+                documentId={getQuickLookId()}
+                searchQuery={debouncedSearchQuery()}
+                onDocumentChange={(documentId) => {
+                  keyboardNavigation.setFocusedId(documentId);
+                  setQuickLookId(documentId);
+                  getDocumentElement({ documentId })?.scrollIntoView({ block: 'nearest' });
+                }}
+                onClose={() => setQuickLookId(undefined)}
+              />
 
-            <DocumentQuickLook
-              documents={documentsQuery.data?.documents ?? []}
-              documentId={getQuickLookId()}
-              searchQuery={debouncedSearchQuery()}
-              onDocumentChange={(documentId) => {
-                keyboardNavigation.setFocusedId(documentId);
-                setQuickLookId(documentId);
-                getDocumentElement({ documentId })?.scrollIntoView({ block: 'nearest' });
-              }}
-              onClose={() => setQuickLookId(undefined)}
-            />
+              <MoveDocumentsDialog
+                open={getMoveDialogOpen()}
+                onOpenChange={setMoveDialogOpen}
+                organizationId={params.organizationId}
+                documentIds={getSelectedIds()}
+              />
 
-            <DocumentsBatchTagDialog
-              open={getTagDialogOpen()}
-              onOpenChange={setTagDialogOpen}
-              organizationId={params.organizationId}
-              selectionCount={getEffectiveCount()}
-              isPending={tagMutation.isPending}
-              onSubmit={({ addTagIds, removeTagIds }) => {
-                setTagDialogOpen(false);
-                tagMutation.mutate({ addTagIds, removeTagIds });
-              }}
-            />
-          </>
-        )}
-      </Suspense>
+              <DocumentsBatchTagDialog
+                open={getTagDialogOpen()}
+                onOpenChange={setTagDialogOpen}
+                organizationId={params.organizationId}
+                selectionCount={getEffectiveCount()}
+                isPending={tagMutation.isPending}
+                onSubmit={({ addTagIds, removeTagIds }) => {
+                  setTagDialogOpen(false);
+                  tagMutation.mutate({ addTagIds, removeTagIds });
+                }}
+              />
+            </>
+          )}
+        </Suspense>
+      </FoldersBrowser>
     </div>
   );
 };

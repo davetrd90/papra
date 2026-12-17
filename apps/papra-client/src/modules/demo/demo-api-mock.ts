@@ -7,6 +7,8 @@ import type { DocumentCustomPropertyValueStorage, DocumentFile } from './demo.st
 import { defaultDocumentsViewPreferences } from '../documents/documents-view-preference.models';
 import { FetchError } from 'ofetch';
 import { createRouter } from 'radix3';
+import { folderMoveCreatesCycle } from '../folders/folders.models';
+import type { Folder } from '../folders/folders.types';
 import { get } from '../shared/utils/get';
 import { defineHandler } from './demo-api-mock.models';
 import { createId, randomString } from './demo.models';
@@ -17,6 +19,7 @@ import {
   documentFileStorage,
   documentStorage,
   documentViewStorage,
+  folderStorage,
   organizationStorage,
   tagDocumentStorage,
   taggingRuleStorage,
@@ -197,6 +200,21 @@ async function resolveBatchTargetDocumentIds({
 // Documents view preferences are kept in memory, per organization, for the demo session
 const demoDocumentsViewPreferences = new Map<string, DocumentsViewPreferences>();
 
+async function listDemoFolders(organizationId: string) {
+  const [folders, documents] = await Promise.all([
+    findMany(folderStorage, (folder) => folder?.organizationId === organizationId),
+    findMany(
+      documentStorage,
+      (document) => document?.organizationId === organizationId && !document?.deletedAt,
+    ),
+  ]);
+
+  return folders.map((folder) => ({
+    ...folder,
+    documentCount: documents.filter((document) => document.folderId === folder.id).length,
+  }));
+}
+
 const inMemoryApiMock: Record<string, { handler: any }> = {
   ...defineHandler({
     path: '/api/config',
@@ -341,6 +359,13 @@ const inMemoryApiMock: Record<string, { handler: any }> = {
         query: searchQuery,
         documents: documentsWithTagsAndProperties as unknown as Document[],
       });
+      const folderFilter = String((query ?? {}).folder ?? 'all');
+      const scopedDocuments =
+        folderFilter === 'root'
+          ? filteredDocuments.filter((document) => document.folderId == null)
+          : folderFilter === 'all'
+            ? filteredDocuments
+            : filteredDocuments.filter((document) => document.folderId === folderFilter);
 
       const getSortValue = (document: Document) => {
         if (sortField === 'name') {
@@ -356,7 +381,7 @@ const inMemoryApiMock: Record<string, { handler: any }> = {
       };
 
       const sortDirection = sortOrder === 'asc' ? 1 : -1;
-      const paginatedDocuments = filteredDocuments
+      const paginatedDocuments = scopedDocuments
         .toSorted((a, b) => {
           const av = getSortValue(a);
           const bv = getSortValue(b);
@@ -376,7 +401,7 @@ const inMemoryApiMock: Record<string, { handler: any }> = {
           ...document,
           contentExcerpt: (content ?? '').slice(0, 300),
         })),
-        documentsCount: filteredDocuments.length,
+        documentsCount: scopedDocuments.length,
       };
     },
   }),
@@ -1634,6 +1659,171 @@ const inMemoryApiMock: Record<string, { handler: any }> = {
           },
         },
       });
+    },
+  }),
+
+  ...defineHandler({
+    path: '/api/organizations/:organizationId/folders',
+    method: 'GET',
+    handler: async ({ params: { organizationId } }) => {
+      const organization = await organizationStorage.getItem(organizationId);
+      assert(organization, { status: 403 });
+
+      return { folders: await listDemoFolders(organizationId) };
+    },
+  }),
+
+  ...defineHandler({
+    path: '/api/organizations/:organizationId/folders',
+    method: 'POST',
+    handler: async ({ params: { organizationId }, body }) => {
+      const organization = await organizationStorage.getItem(organizationId);
+      assert(organization, { status: 403 });
+      const name = String(get(body, ['name']) ?? '').trim();
+      assert(name.length > 0, { status: 400 });
+      const parentId = (get(body, ['parentId']) as string | null) ?? null;
+
+      if (parentId) {
+        const parent = await folderStorage.getItem(parentId);
+        assert(parent && parent.organizationId === organizationId, { status: 404 });
+      }
+
+      const folder: Folder = {
+        id: createId({ prefix: 'fld' }),
+        organizationId,
+        name,
+        parentId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        documentCount: 0,
+      };
+      await folderStorage.setItem(folder.id, folder);
+
+      return { folder };
+    },
+  }),
+
+  ...defineHandler({
+    path: '/api/organizations/:organizationId/folders/:folderId',
+    method: 'PATCH',
+    handler: async ({ params: { organizationId, folderId }, body }) => {
+      const folder = await folderStorage.getItem(folderId);
+      assert(folder && folder.organizationId === organizationId, { status: 404 });
+      const name = get(body, ['name']);
+      const hasParent = body != null && typeof body === 'object' && 'parentId' in body;
+      const nextParentId = hasParent
+        ? ((get(body, ['parentId']) as string | null) ?? null)
+        : folder.parentId;
+
+      if (nextParentId) {
+        const parent = await folderStorage.getItem(nextParentId);
+        assert(parent && parent.organizationId === organizationId, { status: 404 });
+      }
+
+      const folders = await findMany(
+        folderStorage,
+        (item) => item?.organizationId === organizationId,
+      );
+      if (
+        folderMoveCreatesCycle({
+          folderId,
+          nextParentId,
+          parentIdByFolderId: new Map(folders.map((item) => [item.id, item.parentId])),
+        })
+      ) {
+        assert(false, {
+          status: 400,
+          message: 'A folder cannot be moved into itself or one of its subfolders.',
+        });
+      }
+
+      const updated: Folder = {
+        ...folder,
+        name: typeof name === 'string' && name.trim().length > 0 ? name.trim() : folder.name,
+        parentId: nextParentId,
+        updatedAt: new Date(),
+      };
+      await folderStorage.setItem(folderId, updated);
+
+      return { folder: updated };
+    },
+  }),
+
+  ...defineHandler({
+    path: '/api/organizations/:organizationId/folders/:folderId',
+    method: 'DELETE',
+    handler: async ({ params: { organizationId, folderId } }) => {
+      const folder = await folderStorage.getItem(folderId);
+      assert(folder && folder.organizationId === organizationId, { status: 404 });
+      const [folders, documents] = await Promise.all([
+        findMany(folderStorage, (item) => item?.organizationId === organizationId),
+        findMany(documentStorage, (document) => document?.organizationId === organizationId),
+      ]);
+
+      await Promise.all([
+        ...documents
+          .filter((document) => document.folderId === folderId)
+          .map(async (document) =>
+            documentStorage.setItem(`${organizationId}:${document.id}`, {
+              ...document,
+              folderId: folder.parentId,
+            }),
+          ),
+        ...folders
+          .filter((item) => item.parentId === folderId)
+          .map(async (item) =>
+            folderStorage.setItem(item.id, { ...item, parentId: folder.parentId }),
+          ),
+      ]);
+      await folderStorage.removeItem(folderId);
+
+      return null;
+    },
+  }),
+
+  ...defineHandler({
+    path: '/api/organizations/:organizationId/documents/:documentId/folder',
+    method: 'PUT',
+    handler: async ({ params: { organizationId, documentId }, body }) => {
+      const key = `${organizationId}:${documentId}`;
+      const document = await documentStorage.getItem(key);
+      assert(document, { status: 404 });
+      const folderId = (get(body, ['folderId']) as string | null) ?? null;
+
+      if (folderId) {
+        const folder = await folderStorage.getItem(folderId);
+        assert(folder && folder.organizationId === organizationId, { status: 404 });
+      }
+
+      await documentStorage.setItem(key, { ...document, folderId });
+
+      return { updatedCount: 1 };
+    },
+  }),
+
+  ...defineHandler({
+    path: '/api/organizations/:organizationId/documents/batch/folder',
+    method: 'POST',
+    handler: async ({ params: { organizationId }, body }) => {
+      const documentIds = get(body, ['documentIds']) as string[];
+      const folderId = (get(body, ['folderId']) as string | null) ?? null;
+      assert(Array.isArray(documentIds) && documentIds.length > 0, { status: 400 });
+
+      if (folderId) {
+        const folder = await folderStorage.getItem(folderId);
+        assert(folder && folder.organizationId === organizationId, { status: 404 });
+      }
+
+      await Promise.all(
+        documentIds.map(async (documentId) => {
+          const key = `${organizationId}:${documentId}`;
+          const document = await documentStorage.getItem(key);
+          assert(document, { status: 404 });
+          await documentStorage.setItem(key, { ...document, folderId });
+        }),
+      );
+
+      return { updatedCount: documentIds.length };
     },
   }),
 };

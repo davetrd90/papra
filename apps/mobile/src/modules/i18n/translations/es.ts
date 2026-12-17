@@ -309,4 +309,27 @@ export const es = {
       },
     },
   },
+  folders: {
+    all: 'Todos los documentos',
+    root: 'Sin carpeta',
+    newFolder: 'Nueva carpeta',
+    newSubfolder: 'Nueva subcarpeta',
+    rename: 'Renombrar carpeta',
+    move: 'Mover carpeta',
+    delete: 'Eliminar carpeta',
+    deleteTitle: '¿Eliminar carpeta?',
+    deleteMessage: ({ name, destination }: { name: string; destination: string }) =>
+      `Los documentos y subcarpetas de «${name}» se moverán a ${destination}. No se elimina ningún archivo.`,
+    moveDocuments: 'Mover a una carpeta',
+    namePlaceholder: 'Nombre de la carpeta',
+    nameRequired: 'Introduce un nombre de carpeta',
+    createFailed: 'No se pudo crear la carpeta',
+    updateFailed: 'No se pudo actualizar la carpeta',
+    deleteFailed: 'No se pudo eliminar la carpeta',
+    moveFailed: 'No se pudieron mover los documentos',
+    empty: 'No hay documentos en esta carpeta',
+    documentCount: ({ count }: { count: number }) =>
+      count === 1 ? '1 documento' : `${count} documentos`,
+    back: 'Atrás',
+  },
 } satisfies AppMessages;

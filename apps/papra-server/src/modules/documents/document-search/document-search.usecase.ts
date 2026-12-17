@@ -10,6 +10,7 @@ export async function searchOrganizationDocuments({
   pageIndex,
   pageSize,
   sort = DEFAULT_DOCUMENT_SEARCH_SORT,
+  folder = 'all',
   documentSearchServices,
   logger = createLogger({ namespace: 'document-search.usecase' }),
 }: {
@@ -18,6 +19,7 @@ export async function searchOrganizationDocuments({
   pageIndex: number;
   pageSize: number;
   sort?: DocumentSearchSort;
+  folder?: string;
   documentSearchServices: DocumentSearchServices;
   logger?: Logger;
 }) {
@@ -28,6 +30,7 @@ export async function searchOrganizationDocuments({
     pageIndex,
     pageSize,
     sort,
+    folder,
   });
   const durationMs = Date.now() - startTime;
 

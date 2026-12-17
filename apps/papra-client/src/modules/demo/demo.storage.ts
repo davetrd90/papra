@@ -2,6 +2,7 @@ import type { ApiKey } from '../api-keys/api-keys.types';
 import type { CustomPropertyDefinition } from '../custom-properties/custom-properties.types';
 import type { DocumentView } from '../document-views/document-views.types';
 import type { Document } from '../documents/documents.types';
+import type { Folder } from '../folders/folders.types';
 import type { Organization } from '../organizations/organizations.types';
 import type { TaggingRule } from '../tagging-rules/tagging-rules.types';
 import type { Tag } from '../tags/tags.types';
@@ -55,6 +56,7 @@ export const documentCustomPropertyValueStorage = prefixStorage<DocumentCustomPr
   'documentCustomPropertyValues',
 );
 export const documentViewStorage = prefixStorage<DocumentView>(storage, 'documentViews');
+export const folderStorage = prefixStorage<Folder>(storage, 'folders');
 
 export async function clearDemoStorage() {
   await storage.clear();
@@ -154,10 +156,37 @@ export async function seedDemoStorage() {
     documentViews.map((view) => ({ key: view.id, value: view })),
   );
 
-  const documentsPromises = documentFixtures.flatMap((fixture) => {
+  const taxesId = createId({ prefix: 'fld' });
+  const taxes2024Id = createId({ prefix: 'fld' });
+  const receiptsId = createId({ prefix: 'fld' });
+  const folders = [
+    { id: taxesId, name: 'Taxes', parentId: null },
+    { id: taxes2024Id, name: '2024', parentId: taxesId },
+    { id: receiptsId, name: 'Receipts', parentId: null },
+  ].map((folder) => ({
+    ...folder,
+    organizationId,
+    createdAt: lastMonth,
+    updatedAt: lastMonth,
+    documentCount: 0,
+  }));
+  const foldersPromise = folderStorage.setItems(
+    folders.map((folder) => ({ key: folder.id, value: folder })),
+  );
+
+  const documentsPromises = documentFixtures.flatMap((fixture, index) => {
     const documentId = createId({ prefix: 'doc' });
 
     const key = `${organizationId}:${documentId}`;
+    const folderId = fixture.tags.includes('Receipts')
+      ? receiptsId
+      : fixture.tags.includes('Legal')
+        ? taxes2024Id
+        : fixture.tags.includes('Property')
+          ? taxesId
+          : index % 4 === 0
+            ? null
+            : taxesId;
 
     const documentPromise = documentStorage.setItem(key, {
       id: documentId,
@@ -169,6 +198,7 @@ export async function seedDemoStorage() {
       createdAt: fixture.date,
       updatedAt: fixture.date,
       tags: [],
+      folderId,
     });
 
     const documentFilePromise = documentFileStorage.setItem(`${organizationId}:${documentId}`, {
@@ -223,6 +253,7 @@ export async function seedDemoStorage() {
     tagsPromises,
     customPropertyDefinitionsPromises,
     documentViewsPromises,
+    foldersPromise,
     ...documentsPromises,
   ]);
 }

@@ -9,7 +9,11 @@ import { omit, omitUndefined } from '../../../shared/objects';
 import { DOCUMENT_CONTENT_EXCERPT_LENGTH } from '../../documents.constants';
 import { documentsTable } from '../../documents.table';
 import { DEFAULT_DOCUMENT_SEARCH_SORT } from '../document-search.constants';
-import { makeSearchOrderByClauses, makeSearchWhereClause } from './database-fts5.repository.models';
+import {
+  makeFolderFilterClause,
+  makeSearchOrderByClauses,
+  makeSearchWhereClause,
+} from './database-fts5.repository.models';
 import { documentsFtsTable } from './database-fts5.tables';
 import { buildFts5ColumnMatchTerm } from './database-fts5.models';
 
@@ -34,6 +38,7 @@ async function searchOrganizationDocuments({
   pageIndex,
   pageSize,
   sort = DEFAULT_DOCUMENT_SEARCH_SORT,
+  folder = 'all',
   db,
   now = new Date(),
 }: {
@@ -42,6 +47,7 @@ async function searchOrganizationDocuments({
   pageIndex: number;
   pageSize: number;
   sort?: DocumentSearchSort;
+  folder?: string;
   db: Database;
   now?: Date;
 }) {
@@ -50,13 +56,14 @@ async function searchOrganizationDocuments({
     .from(customPropertyDefinitionsTable)
     .where(eq(customPropertyDefinitionsTable.organizationId, organizationId));
 
-  const { searchWhereClause } = makeSearchWhereClause({
+  const { searchWhereClause: parsedWhereClause } = makeSearchWhereClause({
     organizationId,
     query: searchQuery,
     db,
     now,
     customPropertyDefinitions,
   });
+  const searchWhereClause = and(parsedWhereClause, makeFolderFilterClause({ folder }));
   const { orderByClauses, sortColumn } = makeSearchOrderByClauses({ sort });
 
   const paginatedIdsSubquery = db

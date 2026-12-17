@@ -28,6 +28,8 @@ export type DocumentSearchServices = {
     pageIndex: number;
     pageSize: number;
     sort?: DocumentSearchSort;
+    // all documents, one folder, or root/unfiled (`folder_id` is null)
+    folder?: string;
   }) => Promise<DocumentSearchResult>;
 
   getDocumentIdsMatchingQuery: (args: {

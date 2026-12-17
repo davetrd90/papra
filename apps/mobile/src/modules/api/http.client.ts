@@ -1,5 +1,6 @@
 import type { FetchOptions } from 'ofetch';
 import { FetchError, ofetch, ResponseType } from 'ofetch';
+import { normalizeServerBaseUrl } from '../config/config.models';
 
 export { ResponseType };
 export type HttpClientOptions<R extends ResponseType = 'json'> = Omit<
@@ -13,7 +14,7 @@ export async function httpClient<A, R extends ResponseType = 'json'>({
   ...rest
 }: HttpClientOptions<R>) {
   return ofetch<A, R>(url, {
-    baseURL: baseUrl,
+    baseURL: baseUrl == null ? baseUrl : normalizeServerBaseUrl(baseUrl),
     ...rest,
   });
 }

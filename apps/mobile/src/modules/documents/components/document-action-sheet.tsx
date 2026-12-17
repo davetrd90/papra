@@ -11,6 +11,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { useFormatters } from '@/modules/i18n/hooks/use-formatters';
 import { useApiClient, useAuthClient } from '@/modules/api/providers/api.provider';
+import { MoveDocumentDrawer } from '@/modules/folders/components/move-document-drawer';
 import { DocumentTagsDrawerContent } from '@/modules/documents/components/document-tags-drawer';
 import { RenameDocumentDialog } from '@/modules/documents/components/rename-document-dialog';
 import {
@@ -32,7 +33,7 @@ type DocumentActionSheetProps = {
   onDeleted?: () => void;
 };
 
-export type ActionsKey = 'view' | 'rename' | 'manage-tags' | 'share' | 'delete';
+export type ActionsKey = 'view' | 'rename' | 'manage-tags' | 'move' | 'share' | 'delete';
 
 export function DocumentActionSheet({
   visible,
@@ -50,6 +51,7 @@ export function DocumentActionSheet({
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const [isRenameDialogVisible, setIsRenameDialogVisible] = useState(false);
+  const [isMoveDrawerVisible, setIsMoveDrawerVisible] = useState(false);
   const [isManagingTags, setIsManagingTags] = useState(false);
   const pendingTagUpdates = useIsMutating({
     mutationKey: documentTagMutationKey({
@@ -60,6 +62,7 @@ export function DocumentActionSheet({
 
   const handleClose = () => {
     setIsManagingTags(false);
+    setIsMoveDrawerVisible(false);
     onClose();
   };
 
@@ -212,6 +215,12 @@ export function DocumentActionSheet({
       onPress: () => setIsManagingTags(true),
     },
     {
+      key: 'move',
+      label: t.folders.moveDocuments,
+      icon: 'folder',
+      onPress: () => setIsMoveDrawerVisible(true),
+    },
+    {
       key: 'share',
       label: t.common.share,
       icon: 'share',
@@ -236,8 +245,16 @@ export function DocumentActionSheet({
         onCancel={handleRenameCancel}
       />
 
+      <MoveDocumentDrawer
+        visible={isMoveDrawerVisible}
+        document={document}
+        onClose={() => {
+          setIsMoveDrawerVisible(false);
+          onClose();
+        }}
+      />
       <BottomDrawer
-        visible={visible && !isRenameDialogVisible}
+        visible={visible && !isRenameDialogVisible && !isMoveDrawerVisible}
         onClose={handleClose}
         dismissible={pendingTagUpdates === 0}
       >
