@@ -63,6 +63,7 @@ export const en = {
     deleteTitle: 'Delete Document',
     deleteFailed: 'Failed to delete document',
     view: 'View document',
+    moreActions: 'More actions',
     rename: 'Rename',
     nameRequired: 'Please enter a document name',
     nameTitle: 'Document Name',
@@ -94,6 +95,10 @@ export const en = {
       pdfFailed: 'Failed to load PDF',
       unavailable: 'Preview not available',
       unsupported: 'This file type cannot be previewed in the app',
+    },
+    layout: {
+      grid: 'Grid',
+      list: 'List',
     },
     userSettings: 'User settings',
     emptyTitle: 'No documents yet',

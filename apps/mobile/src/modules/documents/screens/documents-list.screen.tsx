@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { useApiClient } from '@/modules/api/providers/api.provider';
 import { DocumentsList } from '@/modules/documents/components/documents-list';
+import { useDocumentsView } from '@/modules/documents/hooks/use-documents-view';
 import { OrganizationPickerButton } from '@/modules/organizations/components/organization-picker-button';
 import { OrganizationPickerDrawer } from '@/modules/organizations/components/organization-picker-drawer';
 import { useOrganizations } from '@/modules/organizations/organizations.provider';
@@ -28,6 +29,7 @@ export function DocumentsListScreen() {
   const { currentOrganizationId, isLoading: isLoadingOrganizations } = useOrganizations();
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
   const documentsQuery = useDocuments();
+  const { view, setView } = useDocumentsView();
 
   const styles = createStyles({ themeColors });
 
@@ -61,7 +63,29 @@ export function DocumentsListScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.title}>{t.documents.title}</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>{t.documents.title}</Text>
+          <View style={styles.viewToggle}>
+            <TouchableOpacity
+              style={[styles.viewToggleButton, view === 'grid' && styles.viewToggleButtonActive]}
+              onPress={() => setView('grid')}
+              accessibilityRole="button"
+              accessibilityLabel={t.documents.layout.grid}
+              accessibilityState={{ selected: view === 'grid' }}
+            >
+              <Icon name="grid" size={16} color={themeColors.foreground} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.viewToggleButton, view === 'list' && styles.viewToggleButtonActive]}
+              onPress={() => setView('list')}
+              accessibilityRole="button"
+              accessibilityLabel={t.documents.layout.list}
+              accessibilityState={{ selected: view === 'list' }}
+            >
+              <Icon name="list" size={16} color={themeColors.foreground} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
         <TouchableOpacity
           style={styles.searchButton}
@@ -85,6 +109,7 @@ export function DocumentsListScreen() {
           onLoadMore={documentsQuery.loadMore}
           isFetchingNextPage={documentsQuery.isFetchingNextPage}
           isFetchNextPageError={documentsQuery.isFetchNextPageError}
+          view={view}
           emptyState={{
             title: t.documents.emptyTitle,
             subtitle: t.documents.emptySubtitle,
@@ -135,10 +160,34 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
       borderWidth: 1,
       borderColor: themeColors.border,
     },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
     title: {
       fontSize: 28,
       fontWeight: 'bold',
       color: themeColors.foreground,
+    },
+    viewToggle: {
+      flexDirection: 'row',
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: themeColors.border,
+      backgroundColor: themeColors.secondaryBackground,
+      padding: 2,
+    },
+    viewToggleButton: {
+      width: 34,
+      height: 30,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    viewToggleButtonActive: {
+      backgroundColor: themeColors.muted,
     },
     searchButton: {
       flexDirection: 'row',

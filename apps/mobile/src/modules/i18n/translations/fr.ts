@@ -63,6 +63,7 @@ export const fr = {
     deleteTitle: 'Supprimer le document',
     deleteFailed: 'Impossible de supprimer le document',
     view: 'Afficher le document',
+    moreActions: 'Plus d’actions',
     rename: 'Renommer',
     nameRequired: 'Veuillez saisir un nom pour le document',
     nameTitle: 'Nom du document',
@@ -94,6 +95,10 @@ export const fr = {
       pdfFailed: 'Impossible de charger le PDF',
       unavailable: 'Aperçu indisponible',
       unsupported: "L'application ne permet pas d'afficher un aperçu de ce type de fichier",
+    },
+    layout: {
+      grid: 'Grille',
+      list: 'Liste',
     },
     userSettings: 'Paramètres du compte',
     emptyTitle: 'Aucun document pour le moment',

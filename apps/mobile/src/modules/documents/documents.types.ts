@@ -17,6 +17,7 @@ export type Document = {
   createdAt: string;
   updatedAt: string;
   localUri: string | undefined;
+  previewStatus?: 'pending' | 'ready' | 'unsupported' | 'failed';
   notes?: string | null;
   customProperties?: DocumentCustomProperty[];
   tags: Tag[];

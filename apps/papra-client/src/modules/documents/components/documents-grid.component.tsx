@@ -102,7 +102,7 @@ const DocumentCard: Component<{
         props.isFocused && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
       )}
     >
-      <div class="relative h-[196px] shrink-0 overflow-hidden bg-muted">
+      <div class="relative h-[156px] shrink-0 overflow-hidden bg-muted sm:h-[196px]">
         <DocumentCardPreview document={props.document} />
 
         <Show when={props.isSelectionEnabled}>
@@ -185,7 +185,7 @@ export const DocumentsGrid: Component<{
   onQuickLook?: (document: Document) => void;
 }> = (props) => {
   return (
-    <div class="grid grid-cols-2 gap-[18px] sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-[18px] lg:grid-cols-4 xl:grid-cols-5">
       <For each={props.rows}>
         {(row) => (
           <DocumentCard

@@ -68,7 +68,7 @@ describe('documents view preferences e2e', () => {
     const response = await get();
 
     expect(response.status).to.eql(200);
-    expect(await response.json()).to.eql({ preferences: { defaultView: 'list', tagViews: {} } });
+    expect(await response.json()).to.eql({ preferences: { defaultView: 'grid', tagViews: {} } });
   });
 
   test('saved preferences are returned by the save route and by the get route', async () => {
@@ -98,10 +98,10 @@ describe('documents view preferences e2e', () => {
     await put({ body: { preferences: { defaultView: 'grid', tagViews: {} } } });
 
     expect(await (await get({ userId: OTHER_USER_ID })).json()).to.eql({
-      preferences: { defaultView: 'list', tagViews: {} },
+      preferences: { defaultView: 'grid', tagViews: {} },
     });
     expect(await (await get({ organizationId: OTHER_ORGANIZATION_ID })).json()).to.eql({
-      preferences: { defaultView: 'list', tagViews: {} },
+      preferences: { defaultView: 'grid', tagViews: {} },
     });
     expect(await (await get()).json()).to.eql({
       preferences: { defaultView: 'grid', tagViews: {} },
@@ -120,7 +120,7 @@ describe('documents view preferences e2e', () => {
     expect(getResponse.status).to.eql(403);
     expect(putResponse.status).to.eql(403);
     expect(await (await get()).json()).to.eql({
-      preferences: { defaultView: 'list', tagViews: {} },
+      preferences: { defaultView: 'grid', tagViews: {} },
     });
   });
 
@@ -152,7 +152,7 @@ describe('documents view preferences e2e', () => {
     }
 
     expect(await (await get()).json()).to.eql({
-      preferences: { defaultView: 'list', tagViews: {} },
+      preferences: { defaultView: 'grid', tagViews: {} },
     });
   });
 

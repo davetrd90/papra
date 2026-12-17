@@ -1,5 +1,6 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { ShareIntentProvider } from 'expo-share-intent';
@@ -34,23 +35,25 @@ function LocalizedLayout() {
   return (
     <ShareIntentProvider>
       <AppProviders>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <Stack>
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="config/server-selection" options={{ headerShown: false }} />
-            <Stack.Screen name="(app)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="app-settings"
-              options={{ presentation: 'modal', headerShown: false }}
-            />
-            <Stack.Screen
-              name="modal"
-              options={{ presentation: 'modal', title: t.navigation.modalTitle }}
-            />
-          </Stack>
-          <ShareIntentHandler />
-          <StatusBar style="auto" />
-        </ThemeProvider>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <Stack>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="config/server-selection" options={{ headerShown: false }} />
+              <Stack.Screen name="(app)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="app-settings"
+                options={{ presentation: 'modal', headerShown: false }}
+              />
+              <Stack.Screen
+                name="modal"
+                options={{ presentation: 'modal', title: t.navigation.modalTitle }}
+              />
+            </Stack>
+            <ShareIntentHandler />
+            <StatusBar style="auto" />
+          </ThemeProvider>
+        </GestureHandlerRootView>
       </AppProviders>
     </ShareIntentProvider>
   );

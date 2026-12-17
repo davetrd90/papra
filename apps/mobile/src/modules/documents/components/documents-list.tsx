@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { Document } from '../documents.types';
+import type { DocumentsLayout } from '../document-previews.models';
 import type { CoerceDates } from '@/modules/api/api.models';
 import type { ThemeColors } from '@/modules/ui/theme.constants';
 import { formatBytes } from '@corentinth/chisels';
@@ -11,9 +12,12 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { DocumentActionSheet } from '@/modules/documents/components/document-action-sheet';
+import { DocumentPreview } from '@/modules/documents/components/document-preview';
+import { getDocumentExtension } from '@/modules/documents/document-previews.models';
 import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { useFormatters } from '@/modules/i18n/hooks/use-formatters';
 import { Tag } from '@/modules/tags/components/tag';
@@ -31,6 +35,7 @@ type DocumentsListProps = {
     title: string;
     subtitle?: string;
   };
+  view?: DocumentsLayout;
   refreshControl?: ComponentProps<typeof FlatList>['refreshControl'];
   keyboardShouldPersistTaps?: ComponentProps<typeof FlatList>['keyboardShouldPersistTaps'];
 };
@@ -41,6 +46,7 @@ export function DocumentsList({
   isFetchingNextPage = false,
   isFetchNextPageError = false,
   emptyState,
+  view = 'grid',
   refreshControl,
   keyboardShouldPersistTaps,
 }: DocumentsListProps) {
@@ -52,6 +58,18 @@ export function DocumentsList({
   >(undefined);
 
   const styles = createStyles({ themeColors });
+  const { width: windowWidth } = useWindowDimensions();
+  const cardWidth = (windowWidth - 12 * 2 - 12) / 2;
+
+  const openDocument = (item: CoerceDates<Document>) => {
+    router.push({
+      pathname: '/(app)/document/details',
+      params: {
+        documentId: item.id,
+        organizationId: item.organizationId,
+      },
+    });
+  };
 
   return (
     <>
@@ -63,74 +81,95 @@ export function DocumentsList({
         />
       )}
       <FlatList
+        key={view}
         data={documents}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            onPress={() => {
-              router.push({
-                pathname: '/(app)/document/details',
-                params: {
-                  documentId: item.id,
-                  organizationId: item.organizationId,
-                },
-              });
-            }}
-          >
-            <View style={styles.documentCard}>
-              <View
-                style={{
-                  backgroundColor: themeColors.muted,
-                  padding: 10,
-                  borderRadius: 6,
-                  marginRight: 12,
-                }}
-              >
-                <Icon name="file-text" size={24} color={themeColors.primary} />
+        numColumns={view === 'grid' ? 2 : 1}
+        columnWrapperStyle={view === 'grid' ? styles.gridRow : undefined}
+        renderItem={({ item }) =>
+          view === 'grid' ? (
+            <TouchableOpacity
+              style={[styles.gridCard, { width: cardWidth }]}
+              onPress={() => openDocument(item)}
+              accessibilityRole="button"
+              accessibilityLabel={item.name}
+            >
+              <View style={styles.gridPreview}>
+                <DocumentPreview document={item} variant="card" />
               </View>
-              <View style={styles.documentContent}>
-                <Text style={styles.documentTitle} numberOfLines={1} ellipsizeMode="tail">
+              <View style={styles.gridBody}>
+                <Text style={styles.gridTitle} numberOfLines={2}>
                   {item.name}
                 </Text>
-                <View style={styles.documentMeta}>
-                  <Text style={styles.metaText}>{formatBytes({ bytes: item.originalSize })}</Text>
-                  <Text style={styles.metaSplitter}>-</Text>
-                  <Text style={styles.metaText}>{formatDate(item.createdAt)}</Text>
-                  {item.localUri !== undefined && (
-                    <View
-                      style={[
-                        styles.unsyncedBadge,
-                        { backgroundColor: `${themeColors.primary}20` },
-                      ]}
-                    >
-                      <Icon name="upload" size={12} color={themeColors.primary} />
+                <Text style={styles.gridMeta} numberOfLines={1}>
+                  {[
+                    getDocumentExtension({ name: item.name })?.toUpperCase(),
+                    formatBytes({ bytes: item.originalSize }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.gridMoreButton}
+                onPress={() => setOnDocumentActionSheet(item)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t.documents.moreActions}
+              >
+                <Icon name="more-horizontal" size={18} color="#1c1a16" />
+              </TouchableOpacity>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={() => openDocument(item)} accessibilityRole="button">
+              <View style={styles.documentCard}>
+                <View style={styles.listThumb}>
+                  <DocumentPreview document={item} variant="thumb" />
+                </View>
+                <View style={styles.documentContent}>
+                  <Text style={styles.documentTitle} numberOfLines={1} ellipsizeMode="tail">
+                    {item.name}
+                  </Text>
+                  <View style={styles.documentMeta}>
+                    <Text style={styles.metaText}>{formatBytes({ bytes: item.originalSize })}</Text>
+                    <Text style={styles.metaSplitter}>-</Text>
+                    <Text style={styles.metaText}>{formatDate(item.createdAt)}</Text>
+                    {item.localUri !== undefined && (
+                      <View
+                        style={[
+                          styles.unsyncedBadge,
+                          { backgroundColor: `${themeColors.primary}20` },
+                        ]}
+                      >
+                        <Icon name="upload" size={12} color={themeColors.primary} />
+                      </View>
+                    )}
+                  </View>
+                  {item.tags.length > 0 && (
+                    <View style={styles.tagsContainer}>
+                      {item.tags.slice(0, maxVisibleTags).map((tag) => (
+                        <Tag key={tag.id} name={tag.name} color={tag.color} />
+                      ))}
+                      {item.tags.length > maxVisibleTags && (
+                        <Tag name={`+${item.tags.length - maxVisibleTags}`} />
+                      )}
                     </View>
                   )}
                 </View>
-                {item.tags.length > 0 && (
-                  <View style={styles.tagsContainer}>
-                    {item.tags.slice(0, maxVisibleTags).map((tag) => (
-                      <Tag key={tag.id} name={tag.name} color={tag.color} />
-                    ))}
-                    {item.tags.length > maxVisibleTags && (
-                      <Tag name={`+${item.tags.length - maxVisibleTags}`} />
-                    )}
-                  </View>
-                )}
+                <TouchableOpacity
+                  style={styles.moreButton}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    setOnDocumentActionSheet(item);
+                  }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Icon name="more-vertical" size={20} color={themeColors.mutedForeground} />
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                style={styles.moreButton}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  setOnDocumentActionSheet(item);
-                }}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Icon name="more-vertical" size={20} color={themeColors.mutedForeground} />
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        )}
+            </TouchableOpacity>
+          )
+        }
         onEndReached={isFetchNextPageError ? undefined : onLoadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
@@ -162,7 +201,9 @@ export function DocumentsList({
             )}
           </View>
         }
-        contentContainerStyle={documents.length === 0 ? styles.emptyList : undefined}
+        contentContainerStyle={
+          documents.length === 0 ? styles.emptyList : view === 'grid' ? styles.gridList : undefined
+        }
         refreshControl={refreshControl}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
       />
@@ -204,6 +245,62 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     emptySubtext: {
       fontSize: 14,
       color: themeColors.mutedForeground,
+    },
+    gridList: {
+      paddingHorizontal: 12,
+      paddingTop: 4,
+      paddingBottom: 24,
+      gap: 12,
+    },
+    gridRow: {
+      gap: 12,
+    },
+    gridCard: {
+      borderRadius: 14,
+      overflow: 'hidden',
+      backgroundColor: themeColors.secondaryBackground,
+      borderWidth: 1,
+      borderColor: themeColors.border,
+    },
+    gridPreview: {
+      height: 168,
+      backgroundColor: themeColors.muted,
+    },
+    gridBody: {
+      paddingHorizontal: 12,
+      paddingTop: 10,
+      paddingBottom: 12,
+      gap: 4,
+    },
+    gridTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      lineHeight: 18,
+      color: themeColors.foreground,
+      paddingRight: 18,
+    },
+    gridMeta: {
+      fontSize: 12,
+      color: themeColors.mutedForeground,
+    },
+    gridMoreButton: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(255,255,255,0.92)',
+    },
+    listThumb: {
+      width: 40,
+      height: 52,
+      borderRadius: 6,
+      overflow: 'hidden',
+      marginRight: 12,
+      backgroundColor: themeColors.muted,
     },
     documentCard: {
       padding: 16,

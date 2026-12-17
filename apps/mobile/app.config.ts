@@ -30,10 +30,10 @@ const profile = isDevelopment
       android: { package: 'app.papra.android.dev' },
     }
   : {
-      name: 'Papra',
-      scheme: 'papra',
-      ios: { bundleIdentifier: 'app.papra.ios' },
-      android: { package: 'app.papra.android' },
+      name: 'Papra Previews',
+      scheme: 'papra-previews',
+      ios: { bundleIdentifier: 'app.papra.ios.previews' },
+      android: { package: 'app.papra.android.previews' },
     };
 
 const config: ExpoConfig = {

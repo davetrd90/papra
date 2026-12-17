@@ -43,18 +43,18 @@ describe('documents-view-preference models', () => {
   describe('setDocumentsView', () => {
     test('changes the default view when not filtered by a tag', () => {
       expect(
-        setDocumentsView({ preferences: defaultDocumentsViewPreferences, view: 'grid' }),
-      ).toEqual({ defaultView: 'grid', tagViews: {} });
+        setDocumentsView({ preferences: defaultDocumentsViewPreferences, view: 'list' }),
+      ).toEqual({ defaultView: 'list', tagViews: {} });
     });
 
     test('creates an override for the tag only when filtered by a tag', () => {
       const result = setDocumentsView({
         preferences: defaultDocumentsViewPreferences,
         tagName: 'Invoices',
-        view: 'grid',
+        view: 'list',
       });
 
-      expect(result).toEqual({ defaultView: 'list', tagViews: { invoices: 'grid' } });
+      expect(result).toEqual({ defaultView: 'grid', tagViews: { invoices: 'list' } });
       expect(hasTagViewOverride({ preferences: result, tagName: 'invoices' })).toBe(true);
     });
 

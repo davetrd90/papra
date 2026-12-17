@@ -3,7 +3,7 @@ import { parseSearchQuery } from '@papra/search-parser';
 export const DOCUMENTS_VIEWS = ['list', 'grid'] as const;
 export type DocumentsView = (typeof DOCUMENTS_VIEWS)[number];
 
-export const DEFAULT_DOCUMENTS_VIEW: DocumentsView = 'list';
+export const DEFAULT_DOCUMENTS_VIEW: DocumentsView = 'grid';
 
 export type DocumentsViewPreferences = {
   defaultView: DocumentsView;

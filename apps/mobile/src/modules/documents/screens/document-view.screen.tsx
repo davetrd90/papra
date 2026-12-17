@@ -8,7 +8,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { useApiClient, useAuthClient } from '@/modules/api/providers/api.provider';
 import { DocumentActionSheet } from '@/modules/documents/components/document-action-sheet';
+import { ZoomableImage } from '@/modules/documents/components/zoomable-image';
 import { fetchDocument, fetchDocumentFile } from '@/modules/documents/documents.services';
 import { useAlert } from '@/modules/ui/providers/alert-provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
@@ -58,7 +58,7 @@ function DocumentViewer({
   const { mimeType } = file.doc;
 
   if (mimeType.startsWith('image/')) {
-    return <Image source={{ uri: file.uri }} style={styles.documentViewer} />;
+    return <ZoomableImage uri={file.uri} label={file.doc.name} />;
   }
 
   if (mimeType === 'application/pdf') {

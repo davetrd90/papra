@@ -32,7 +32,7 @@ describe('documents view preferences repository', () => {
       });
 
       expect(preferences).to.eql(defaultDocumentsViewPreferences);
-      expect(preferences).to.eql({ defaultView: 'list', tagViews: {} });
+      expect(preferences).to.eql({ defaultView: 'grid', tagViews: {} });
     });
   });
 

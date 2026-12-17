@@ -63,6 +63,7 @@ export const es = {
     deleteTitle: 'Eliminar el documento',
     deleteFailed: 'No se ha podido eliminar el documento',
     view: 'Ver el documento',
+    moreActions: 'Más acciones',
     rename: 'Cambiar nombre',
     nameRequired: 'Introduce un nombre para el documento',
     nameTitle: 'Nombre del documento',
@@ -94,6 +95,10 @@ export const es = {
       pdfFailed: 'No se ha podido cargar el PDF',
       unavailable: 'Vista previa no disponible',
       unsupported: 'No se puede mostrar una vista previa de este tipo de archivo en la aplicación',
+    },
+    layout: {
+      grid: 'Cuadrícula',
+      list: 'Lista',
     },
     userSettings: 'Ajustes de usuario',
     emptyTitle: 'Aún no hay documentos',

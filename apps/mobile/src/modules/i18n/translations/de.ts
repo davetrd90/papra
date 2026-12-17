@@ -64,6 +64,7 @@ export const de = {
     deleteTitle: 'Dokument löschen',
     deleteFailed: 'Dokument konnte nicht gelöscht werden',
     view: 'Dokument anzeigen',
+    moreActions: 'Weitere Aktionen',
     rename: 'Umbenennen',
     nameRequired: 'Bitte geben Sie einen Dokumentnamen ein',
     nameTitle: 'Dokumentname',
@@ -95,6 +96,10 @@ export const de = {
       pdfFailed: 'PDF konnte nicht geladen werden',
       unavailable: 'Keine Vorschau verfügbar',
       unsupported: 'Für diesen Dateityp kann in der App keine Vorschau angezeigt werden',
+    },
+    layout: {
+      grid: 'Raster',
+      list: 'Liste',
     },
     userSettings: 'Benutzereinstellungen',
     emptyTitle: 'Noch keine Dokumente',

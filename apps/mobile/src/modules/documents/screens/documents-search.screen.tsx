@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { DocumentsList } from '@/modules/documents/components/documents-list';
+import { useDocumentsView } from '@/modules/documents/hooks/use-documents-view';
 import { useOrganizations } from '@/modules/organizations/organizations.provider';
 import { Icon } from '@/modules/ui/components/icon';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
@@ -48,6 +49,7 @@ export function DocumentsSearchScreen() {
   }, [searchQuery]);
 
   const searchResultsQuery = useDocuments({ searchQuery: debouncedSearchQuery });
+  const { view } = useDocumentsView();
 
   const handleCancel = () => {
     Keyboard.dismiss();
@@ -115,6 +117,7 @@ export function DocumentsSearchScreen() {
             title: t.documents.search.empty,
             subtitle: t.documents.search.noResults({ query: debouncedSearchQuery }),
           }}
+          view={view}
           keyboardShouldPersistTaps="handled"
         />
       )}

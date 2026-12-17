@@ -287,7 +287,7 @@ export const DocumentsPage: Component = () => {
   }
 
   return (
-    <div class="p-6 mt-4 pb-32">
+    <div class="px-4 py-6 mt-2 pb-32 sm:p-6 sm:mt-4">
       <Suspense>
         {documentsQuery.data?.documents?.length === 0 && debouncedSearchQuery().length === 0 ? (
           <>
@@ -303,7 +303,7 @@ export const DocumentsPage: Component = () => {
           <>
             <h2 class="text-xl font-bold mb-4">{t('documents.list.title')}</h2>
 
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-3">
               <div class="flex items-center max-w-md flex-1">
                 <TextFieldRoot class="flex-1">
                   <TextField
