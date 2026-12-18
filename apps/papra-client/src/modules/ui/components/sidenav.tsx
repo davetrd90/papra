@@ -28,7 +28,8 @@ const MenuItemButton: Component<SideNavMenuItem> = (props) => {
         : ({
             as: A,
             href: props.href,
-            activeClass: 'bg-accent/50! text-accent-foreground! truncate',
+            activeClass:
+              'bg-primary/15! text-foreground! shadow-[0_0_18px] shadow-primary/40 truncate',
             end: true,
           } as ComponentProps<typeof Button>))}
     >

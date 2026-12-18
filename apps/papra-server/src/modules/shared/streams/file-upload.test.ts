@@ -1,5 +1,9 @@
+import { Readable } from 'node:stream';
 import { describe, expect, test } from 'vitest';
-import { isContentLengthPessimisticallyTooLarge } from './file-upload';
+import {
+  getFileStreamFromMultipartForm,
+  isContentLengthPessimisticallyTooLarge,
+} from './file-upload';
 
 describe('file-upload', () => {
   describe('isContentLengthPessimisticallyTooLarge', () => {
@@ -47,5 +51,51 @@ describe('file-upload', () => {
         }),
       ).to.eql(true);
     });
+  });
+
+  test('an explicit fileName field keeps spaces and # in the original document name', async () => {
+    const boundary = '----papra';
+    const originalName = 'ASSIGNED DAVID MARIO LEON HUNG  B# 1510.pdf';
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="fileName"',
+      '',
+      originalName,
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="upload.pdf"',
+      'Content-Type: application/pdf',
+      '',
+      '%PDF',
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+
+    const { fileName, mimeType, fileStream } = await getFileStreamFromMultipartForm({
+      body: Readable.toWeb(Readable.from([body])) as ReadableStream,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+    });
+
+    expect(fileName).to.eql(originalName);
+    expect(mimeType).to.eql('application/pdf');
+    const chunks: Buffer[] = [];
+    for await (const chunk of fileStream) {
+      chunks.push(Buffer.from(chunk));
+    }
+    expect(Buffer.concat(chunks).toString()).to.eql('%PDF');
+  });
+
+  test('a disconnect while the upload body is streaming rejects the parser', async () => {
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.error(new Error('client disconnected'));
+      },
+    });
+
+    await expect(
+      getFileStreamFromMultipartForm({
+        body: stream,
+        headers: { 'content-type': 'multipart/form-data; boundary=----papra' },
+      }),
+    ).rejects.toThrow();
   });
 });

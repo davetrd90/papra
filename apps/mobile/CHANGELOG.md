@@ -1,5 +1,13 @@
 # @papra/mobile
 
+## 1.3.0
+
+### Minor Changes
+
+- The bottom bar is a floating liquid-glass bar, with Notes between Search and the import button.
+- Notes are stored with the organization: quick entry, Markdown, tags, checklists, pinning, archiving, attachments, and search.
+- Files whose names contain `#` or other special characters upload from the share sheet and from import, and keep their original name.
+
 ## 1.2.0
 
 ### Minor Changes

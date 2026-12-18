@@ -5,7 +5,8 @@ import { setupDatabase } from '../../modules/app/database/database';
 import { migrations } from '../migrations.registry';
 import { runMigrations } from '../migrations.usecases';
 
-const migrationsBeforeFolders = migrations.slice(0, -1);
+const foldersMigrationIndex = migrations.findIndex((migration) => migration.name === 'folders');
+const migrationsBeforeFolders = migrations.slice(0, foldersMigrationIndex);
 
 describe('folders migration', () => {
   test('existing documents stay unfiled when the folders migration is applied', async () => {

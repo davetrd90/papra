@@ -11,6 +11,8 @@ function setValidParams(path: string) {
     .replaceAll(':organizationId', 'org_111111111111111111111111')
     .replaceAll(':userId', 'user_222222222222222222222222')
     .replaceAll(':documentId', 'doc_333333333333333333333333')
+    .replaceAll(':noteId', 'nte_333333333333333333333333')
+    .replaceAll(':attachmentId', 'nat_444444444444444444444444')
     .replaceAll(':folderId', 'fld_333333333333333333333333')
     .replaceAll(':tagId', 'tag_444444444444444444444444')
     .replaceAll(':taggingRuleId', 'rule_555555555555555555555555')

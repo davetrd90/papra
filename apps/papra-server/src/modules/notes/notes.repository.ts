@@ -1,0 +1,429 @@
+import type { Database } from '../app/database/database.types';
+import type { NoteFilter, NoteKind } from './notes.constants';
+import type { NoteAttachment, NoteDto } from './notes.types';
+import { injectArguments } from '@corentinth/chisels';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { NOTE_LIST_LIMIT } from './notes.constants';
+import { noteAttachmentsTable, notesTable, noteTagsTable } from './notes.table';
+
+export type NotesRepository = ReturnType<typeof createNotesRepository>;
+
+export function createNotesRepository({ db }: { db: Database }) {
+  return injectArguments(
+    {
+      listNotes,
+      getNote,
+      findImportedNote,
+      insertNote,
+      updateNote,
+      deleteNote,
+      replaceNoteTags,
+      insertAttachment,
+      getAttachment,
+      deleteAttachment,
+      listNoteAttachments,
+    },
+    { db },
+  );
+}
+
+async function listNotes({
+  organizationId,
+  search = '',
+  filter = 'all',
+  tag = '',
+  db,
+}: {
+  organizationId: string;
+  search?: string;
+  filter?: NoteFilter;
+  tag?: string;
+  db: Database;
+}) {
+  const conditions = [eq(notesTable.organizationId, organizationId)];
+
+  if (filter === 'archived') {
+    conditions.push(eq(notesTable.isArchived, true));
+  } else {
+    conditions.push(eq(notesTable.isArchived, false));
+
+    if (filter === 'blinko' || filter === 'note') {
+      conditions.push(eq(notesTable.kind, filter));
+    }
+
+    if (filter === 'todo') {
+      conditions.push(eq(notesTable.hasOpenTodo, true));
+    }
+  }
+
+  const trimmedTag = tag.trim();
+
+  if (trimmedTag.length > 0) {
+    conditions.push(sql`exists (
+      select 1 from note_tags
+      where note_tags.note_id = ${notesTable.id}
+        and note_tags.name = ${trimmedTag} collate nocase
+    )`);
+  }
+
+  const trimmedSearch = search.trim();
+
+  if (trimmedSearch.length > 0) {
+    const pattern = `%${escapeLike(trimmedSearch)}%`;
+    conditions.push(sql`(
+      lower(${notesTable.content}) like ${pattern} escape '\\'
+      or exists (
+        select 1 from note_tags
+        where note_tags.note_id = ${notesTable.id}
+          and lower(note_tags.name) like ${pattern} escape '\\'
+      )
+    )`);
+  }
+
+  const rows = await db
+    .select()
+    .from(notesTable)
+    .where(and(...conditions))
+    .orderBy(desc(notesTable.isPinned), desc(notesTable.updatedAt), desc(notesTable.id))
+    .limit(NOTE_LIST_LIMIT);
+
+  return {
+    notes: await attachRelations({ notes: rows, db }),
+  };
+}
+
+async function getNote({
+  noteId,
+  organizationId,
+  db,
+}: {
+  noteId: string;
+  organizationId: string;
+  db: Database;
+}) {
+  const [note] = await db
+    .select()
+    .from(notesTable)
+    .where(and(eq(notesTable.id, noteId), eq(notesTable.organizationId, organizationId)));
+
+  if (note === undefined) {
+    return { note: undefined };
+  }
+
+  const [withRelations] = await attachRelations({ notes: [note], db });
+
+  return { note: withRelations };
+}
+
+async function findImportedNote({
+  organizationId,
+  source,
+  sourceId,
+  db,
+}: {
+  organizationId: string;
+  source: string;
+  sourceId: string;
+  db: Database;
+}) {
+  const [note] = await db
+    .select()
+    .from(notesTable)
+    .where(
+      and(
+        eq(notesTable.organizationId, organizationId),
+        eq(notesTable.source, source),
+        eq(notesTable.sourceId, sourceId),
+      ),
+    );
+
+  return { note };
+}
+
+async function insertNote({
+  organizationId,
+  createdBy,
+  kind,
+  content,
+  isPinned = false,
+  isArchived = false,
+  hasOpenTodo,
+  source,
+  sourceId,
+  createdAt,
+  updatedAt,
+  db,
+}: {
+  organizationId: string;
+  createdBy?: string | null;
+  kind: NoteKind;
+  content: string;
+  isPinned?: boolean;
+  isArchived?: boolean;
+  hasOpenTodo: boolean;
+  source?: string | null;
+  sourceId?: string | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+  db: Database;
+}) {
+  const [note] = await db
+    .insert(notesTable)
+    .values({
+      organizationId,
+      createdBy: createdBy ?? null,
+      kind,
+      content,
+      isPinned,
+      isArchived,
+      hasOpenTodo,
+      source: source ?? null,
+      sourceId: sourceId ?? null,
+      ...(createdAt === undefined ? {} : { createdAt }),
+      ...(updatedAt === undefined ? {} : { updatedAt }),
+    })
+    .returning();
+
+  if (note === undefined) {
+    throw new Error('Failed to create note');
+  }
+
+  return { note };
+}
+
+async function updateNote({
+  noteId,
+  organizationId,
+  values,
+  db,
+}: {
+  noteId: string;
+  organizationId: string;
+  values: {
+    content?: string;
+    kind?: NoteKind;
+    isPinned?: boolean;
+    isArchived?: boolean;
+    hasOpenTodo?: boolean;
+    createdAt?: Date;
+    updatedAt?: Date;
+  };
+  db: Database;
+}) {
+  const [note] = await db
+    .update(notesTable)
+    .set(values)
+    .where(and(eq(notesTable.id, noteId), eq(notesTable.organizationId, organizationId)))
+    .returning();
+
+  return { note };
+}
+
+async function deleteNote({
+  noteId,
+  organizationId,
+  db,
+}: {
+  noteId: string;
+  organizationId: string;
+  db: Database;
+}) {
+  await db
+    .delete(notesTable)
+    .where(and(eq(notesTable.id, noteId), eq(notesTable.organizationId, organizationId)));
+}
+
+async function replaceNoteTags({
+  noteId,
+  organizationId,
+  names,
+  db,
+}: {
+  noteId: string;
+  organizationId: string;
+  names: string[];
+  db: Database;
+}) {
+  await db.delete(noteTagsTable).where(eq(noteTagsTable.noteId, noteId));
+
+  if (names.length === 0) {
+    return;
+  }
+
+  await db.insert(noteTagsTable).values(
+    names.map((name) => ({
+      noteId,
+      organizationId,
+      name,
+    })),
+  );
+}
+
+async function insertAttachment({
+  id,
+  noteId,
+  organizationId,
+  originalName,
+  originalSize,
+  originalStorageKey,
+  originalSha256Hash,
+  mimeType,
+  fileEncryptionKeyWrapped,
+  fileEncryptionKekVersion,
+  fileEncryptionAlgorithm,
+  db,
+}: {
+  id: string;
+  noteId: string;
+  organizationId: string;
+  originalName: string;
+  originalSize: number;
+  originalStorageKey: string;
+  originalSha256Hash: string;
+  mimeType: string;
+  fileEncryptionKeyWrapped?: string | null;
+  fileEncryptionKekVersion?: string | null;
+  fileEncryptionAlgorithm?: string | null;
+  db: Database;
+}) {
+  const [attachment] = await db
+    .insert(noteAttachmentsTable)
+    .values({
+      id,
+      noteId,
+      organizationId,
+      originalName,
+      originalSize,
+      originalStorageKey,
+      originalSha256Hash,
+      mimeType,
+      fileEncryptionKeyWrapped: fileEncryptionKeyWrapped ?? null,
+      fileEncryptionKekVersion: fileEncryptionKekVersion ?? null,
+      fileEncryptionAlgorithm: fileEncryptionAlgorithm ?? null,
+    })
+    .returning();
+
+  if (attachment === undefined) {
+    throw new Error('Failed to create note attachment');
+  }
+
+  return { attachment };
+}
+
+async function getAttachment({
+  attachmentId,
+  noteId,
+  organizationId,
+  db,
+}: {
+  attachmentId: string;
+  noteId: string;
+  organizationId: string;
+  db: Database;
+}) {
+  const [attachment] = await db
+    .select()
+    .from(noteAttachmentsTable)
+    .where(
+      and(
+        eq(noteAttachmentsTable.id, attachmentId),
+        eq(noteAttachmentsTable.noteId, noteId),
+        eq(noteAttachmentsTable.organizationId, organizationId),
+      ),
+    );
+
+  return { attachment };
+}
+
+async function deleteAttachment({
+  attachmentId,
+  noteId,
+  organizationId,
+  db,
+}: {
+  attachmentId: string;
+  noteId: string;
+  organizationId: string;
+  db: Database;
+}) {
+  await db
+    .delete(noteAttachmentsTable)
+    .where(
+      and(
+        eq(noteAttachmentsTable.id, attachmentId),
+        eq(noteAttachmentsTable.noteId, noteId),
+        eq(noteAttachmentsTable.organizationId, organizationId),
+      ),
+    );
+}
+
+async function listNoteAttachments({
+  noteId,
+  organizationId,
+  db,
+}: {
+  noteId: string;
+  organizationId: string;
+  db: Database;
+}) {
+  const attachments = await db
+    .select()
+    .from(noteAttachmentsTable)
+    .where(
+      and(
+        eq(noteAttachmentsTable.noteId, noteId),
+        eq(noteAttachmentsTable.organizationId, organizationId),
+      ),
+    );
+
+  return { attachments };
+}
+
+async function attachRelations({
+  notes,
+  db,
+}: {
+  notes: (typeof notesTable.$inferSelect)[];
+  db: Database;
+}): Promise<NoteDto[]> {
+  if (notes.length === 0) {
+    return [];
+  }
+
+  const noteIds = notes.map((note) => note.id);
+  const [tags, attachments] = await Promise.all([
+    db.select().from(noteTagsTable).where(inArray(noteTagsTable.noteId, noteIds)),
+    db.select().from(noteAttachmentsTable).where(inArray(noteAttachmentsTable.noteId, noteIds)),
+  ]);
+
+  return notes.map((note) => ({
+    id: note.id,
+    organizationId: note.organizationId,
+    kind: note.kind === 'blinko' ? 'blinko' : 'note',
+    content: note.content,
+    isPinned: note.isPinned,
+    isArchived: note.isArchived,
+    hasOpenTodo: note.hasOpenTodo,
+    createdBy: note.createdBy,
+    createdAt: note.createdAt,
+    updatedAt: note.updatedAt,
+    tags: tags.filter((tag) => tag.noteId === note.id).map((tag) => tag.name),
+    attachments: attachments
+      .filter((attachment) => attachment.noteId === note.id)
+      .map(toAttachmentDto),
+  }));
+}
+
+function toAttachmentDto(attachment: NoteAttachment) {
+  return {
+    id: attachment.id,
+    name: attachment.originalName,
+    mimeType: attachment.mimeType,
+    size: attachment.originalSize,
+    createdAt: attachment.createdAt,
+  };
+}
+
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}

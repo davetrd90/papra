@@ -1,0 +1,472 @@
+import type { Component } from 'solid-js';
+import type { Note, NoteFilter, NoteKind } from '../notes.types';
+import { useParams } from '@solidjs/router';
+import { useMutation, useQuery } from '@tanstack/solid-query';
+import { createSignal, For, Show } from 'solid-js';
+import { useI18n } from '@/modules/i18n/i18n.provider';
+import { useConfirmModal } from '@/modules/shared/confirm';
+import { queryClient } from '@/modules/shared/query/query-client';
+import { useDebounce } from '@/modules/shared/utils/timing';
+import { Button } from '@/modules/ui/components/button';
+import { EmptyState } from '@/modules/ui/components/empty';
+import { createToast } from '@/modules/ui/components/sonner';
+import { TextField, TextFieldRoot } from '@/modules/ui/components/textfield';
+import { NoteMarkdown } from '../components/note-markdown.component';
+import { toggleMarkdownTask } from '../notes-markdown.models';
+import {
+  createNote,
+  deleteNote,
+  deleteNoteAttachment,
+  fetchNotes,
+  importBlinkoNotes,
+  updateNote,
+  uploadNoteAttachment,
+} from '../notes.services';
+
+const FILTERS: NoteFilter[] = ['all', 'blinko', 'note', 'todo', 'archived'];
+
+export const NotesPage: Component = () => {
+  const params = useParams();
+  const { t, formatRelativeTime } = useI18n();
+  const { confirm } = useConfirmModal();
+  const [getSearch, setSearch] = createSignal('');
+  const debouncedSearch = useDebounce(getSearch, 250);
+  const [getFilter, setFilter] = createSignal<NoteFilter>('all');
+  const [getTag, setTag] = createSignal('');
+  const [getDraft, setDraft] = createSignal('');
+  const [getKind, setKind] = createSignal<NoteKind>('blinko');
+  const [getPreview, setPreview] = createSignal(false);
+  const [getEditingId, setEditingId] = createSignal<string>();
+  const [getEditingContent, setEditingContent] = createSignal('');
+  let composer: HTMLTextAreaElement | undefined;
+  let importInput: HTMLInputElement | undefined;
+  let attachmentInput: HTMLInputElement | undefined;
+  const setComposer = (element: HTMLTextAreaElement) => {
+    composer = element;
+  };
+  const setImportInput = (element: HTMLInputElement) => {
+    importInput = element;
+  };
+  const setAttachmentInput = (element: HTMLInputElement) => {
+    attachmentInput = element;
+  };
+  let attachmentNoteId = '';
+
+  const query = useQuery(() => ({
+    queryKey: [
+      'organizations',
+      params.organizationId,
+      'notes',
+      getFilter(),
+      debouncedSearch(),
+      getTag(),
+    ],
+    queryFn: async () =>
+      fetchNotes({
+        organizationId: params.organizationId,
+        search: debouncedSearch(),
+        filter: getFilter(),
+        tag: getTag(),
+      }),
+  }));
+
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ['organizations', params.organizationId, 'notes'],
+    });
+  };
+
+  const createMutation = useMutation(() => ({
+    mutationFn: async () =>
+      createNote({
+        organizationId: params.organizationId,
+        content: getDraft(),
+        kind: getKind(),
+      }),
+    onSuccess: async () => {
+      setDraft('');
+      setPreview(false);
+      await invalidate();
+      createToast({ type: 'success', message: t('notes.saved') });
+    },
+  }));
+
+  const updateMutation = useMutation(() => ({
+    mutationFn: async (input: {
+      noteId: string;
+      content?: string;
+      kind?: NoteKind;
+      isPinned?: boolean;
+      isArchived?: boolean;
+    }) => updateNote({ organizationId: params.organizationId, ...input }),
+    onSuccess: async () => {
+      setEditingId(undefined);
+      await invalidate();
+    },
+  }));
+
+  const deleteMutation = useMutation(() => ({
+    mutationFn: async (noteId: string) =>
+      deleteNote({ organizationId: params.organizationId, noteId }),
+    onSuccess: invalidate,
+  }));
+
+  const filterLabel = (filter: NoteFilter) => {
+    if (filter === 'all') return t('notes.filters.all');
+    if (filter === 'blinko') return t('notes.filters.quick');
+    if (filter === 'note') return t('notes.filters.notes');
+    if (filter === 'todo') return t('notes.filters.todo');
+    return t('notes.filters.archived');
+  };
+
+  const insertMarkup = (before: string, after = before) => {
+    const element = composer;
+    if (!element) {
+      setDraft((current) => `${current}${before}${after}`);
+      return;
+    }
+
+    const start = element.selectionStart ?? getDraft().length;
+    const end = element.selectionEnd ?? start;
+    const selected = getDraft().slice(start, end);
+    const next = `${getDraft().slice(0, start)}${before}${selected}${after}${getDraft().slice(end)}`;
+    setDraft(next);
+    queueMicrotask(() => {
+      element.focus();
+      element.selectionStart = start + before.length;
+      element.selectionEnd = start + before.length + selected.length;
+    });
+  };
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+
+    try {
+      const { summary } = await importBlinkoNotes({
+        organizationId: params.organizationId,
+        file,
+      });
+      await invalidate();
+      createToast({
+        type: 'success',
+        message: t('notes.import.success', { count: summary.imported + summary.updated }),
+      });
+    } catch {
+      createToast({ type: 'error', message: t('notes.import.failed') });
+    }
+  };
+
+  const removeNote = async (note: Note) => {
+    const confirmed = await confirm({
+      title: t('notes.delete.title'),
+      message: t('notes.delete.message'),
+      confirmButton: { text: t('notes.actions.delete'), variant: 'destructive' },
+      cancelButton: { text: t('notes.actions.cancel') },
+    });
+
+    if (confirmed) {
+      await deleteMutation.mutateAsync(note.id);
+    }
+  };
+
+  return (
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-16 pt-2">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold">{t('notes.title')}</h1>
+        <div class="flex items-center gap-2">
+          <Button variant="outline" onClick={() => importInput?.click()}>
+            <div class="i-tabler-file-import size-4 mr-2" />
+            {t('notes.import.button')}
+          </Button>
+          <input
+            ref={setImportInput}
+            type="file"
+            accept="application/json,.json,.bko,.zip,application/zip"
+            class="hidden"
+            onChange={(event) => {
+              void importFile(event.currentTarget.files?.[0]);
+              event.currentTarget.value = '';
+            }}
+          />
+        </div>
+      </div>
+
+      <TextFieldRoot>
+        <TextField
+          placeholder={t('notes.search.placeholder')}
+          value={getSearch()}
+          onInput={(event) => setSearch(event.currentTarget.value)}
+        />
+      </TextFieldRoot>
+
+      <div class="flex flex-wrap gap-2">
+        <For each={FILTERS}>
+          {(filter) => (
+            <Button
+              size="sm"
+              variant={getFilter() === filter ? 'default' : 'outline'}
+              onClick={() => setFilter(filter)}
+            >
+              {filterLabel(filter)}
+            </Button>
+          )}
+        </For>
+        <Show when={getTag()}>
+          <Button size="sm" variant="secondary" onClick={() => setTag('')}>
+            #{getTag()}
+          </Button>
+        </Show>
+      </div>
+
+      <Show when={getFilter() !== 'archived'}>
+        <section class="rounded-3xl border border-white/15 bg-card/70 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl">
+          <div class="mb-2 flex flex-wrap items-center gap-1">
+            <Button size="icon" variant="ghost" onClick={() => insertMarkup('**')}>
+              <div class="i-tabler-bold size-4" />
+            </Button>
+            <Button size="icon" variant="ghost" onClick={() => insertMarkup('*')}>
+              <div class="i-tabler-italic size-4" />
+            </Button>
+            <Button size="icon" variant="ghost" onClick={() => insertMarkup('\n- ', '')}>
+              <div class="i-tabler-list size-4" />
+            </Button>
+            <Button size="icon" variant="ghost" onClick={() => insertMarkup('\n- [ ] ', '')}>
+              <div class="i-tabler-checkbox size-4" />
+            </Button>
+            <Button size="icon" variant="ghost" onClick={() => insertMarkup('`')}>
+              <div class="i-tabler-code size-4" />
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setPreview((value) => !value)}>
+              {getPreview() ? t('notes.composer.write') : t('notes.composer.preview')}
+            </Button>
+            <div class="ml-auto flex gap-1">
+              <Button
+                size="sm"
+                variant={getKind() === 'blinko' ? 'default' : 'outline'}
+                onClick={() => setKind('blinko')}
+              >
+                {t('notes.composer.quick')}
+              </Button>
+              <Button
+                size="sm"
+                variant={getKind() === 'note' ? 'default' : 'outline'}
+                onClick={() => setKind('note')}
+              >
+                {t('notes.composer.note')}
+              </Button>
+            </div>
+          </div>
+          <Show
+            when={getPreview()}
+            fallback={
+              <textarea
+                ref={setComposer}
+                class="min-h-28 w-full resize-y bg-transparent px-2 py-1 text-sm outline-none placeholder:text-muted-foreground"
+                placeholder={t('notes.composer.placeholder')}
+                value={getDraft()}
+                onInput={(event) => setDraft(event.currentTarget.value)}
+              />
+            }
+          >
+            <div class="min-h-28 px-2 py-1">
+              <NoteMarkdown content={getDraft()} />
+            </div>
+          </Show>
+          <div class="mt-2 flex justify-end">
+            <Button
+              disabled={getDraft().trim().length === 0 || createMutation.isPending}
+              onClick={() => createMutation.mutate()}
+            >
+              {t('notes.composer.save')}
+            </Button>
+          </div>
+        </section>
+      </Show>
+
+      <Show
+        when={!query.isError}
+        fallback={<p class="text-sm text-destructive">{t('notes.error.load')}</p>}
+      >
+        <Show
+          when={(query.data?.notes.length ?? 0) > 0}
+          fallback={
+            <Show when={!query.isLoading}>
+              <EmptyState
+                icon="i-tabler-notebook"
+                title={t('notes.empty.title')}
+                description={t('notes.empty.description')}
+              />
+            </Show>
+          }
+        >
+          <div class="flex flex-col gap-3">
+            <For each={query.data?.notes ?? []}>
+              {(note) => (
+                <article
+                  class="rounded-3xl border border-white/10 bg-card/75 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl"
+                  classList={{
+                    'ring-1 ring-primary/50 shadow-[0_0_24px_rgba(217,255,122,0.18)]':
+                      note.isPinned,
+                  }}
+                >
+                  <div class="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+                    <span class="rounded-full bg-primary/15 px-2 py-0.5 text-foreground">
+                      {note.kind === 'blinko' ? t('notes.kind.blinko') : t('notes.kind.note')}
+                    </span>
+                    <span>{formatRelativeTime(note.updatedAt)}</span>
+                    <Show when={note.isPinned}>
+                      <div class="i-tabler-pin size-3.5 text-primary" />
+                    </Show>
+                  </div>
+
+                  <Show
+                    when={getEditingId() === note.id}
+                    fallback={
+                      <NoteMarkdown
+                        content={note.content}
+                        onToggleTask={(index) =>
+                          updateMutation.mutate({
+                            noteId: note.id,
+                            content: toggleMarkdownTask({ content: note.content, index }),
+                          })
+                        }
+                      />
+                    }
+                  >
+                    <textarea
+                      class="min-h-28 w-full rounded-xl border border-border bg-background/40 p-2 text-sm"
+                      value={getEditingContent()}
+                      onInput={(event) => setEditingContent(event.currentTarget.value)}
+                    />
+                    <div class="mt-2 flex justify-end gap-2">
+                      <Button size="sm" variant="ghost" onClick={() => setEditingId(undefined)}>
+                        {t('notes.actions.cancel')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          updateMutation.mutate({ noteId: note.id, content: getEditingContent() })
+                        }
+                      >
+                        {t('notes.actions.save')}
+                      </Button>
+                    </div>
+                  </Show>
+
+                  <div class="mt-3 flex flex-wrap gap-1">
+                    <For each={note.tags}>
+                      {(tag) => (
+                        <button
+                          type="button"
+                          class="rounded-full bg-muted px-2 py-0.5 text-xs text-primary"
+                          onClick={() => setTag(tag)}
+                        >
+                          #{tag}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+
+                  <Show when={note.attachments.length > 0}>
+                    <ul class="mt-3 flex flex-col gap-1">
+                      <For each={note.attachments}>
+                        {(attachment) => (
+                          <li class="flex items-center justify-between gap-2 text-sm">
+                            <a
+                              class="truncate text-primary"
+                              href={`/api/organizations/${params.organizationId}/notes/${note.id}/attachments/${attachment.id}`}
+                            >
+                              {attachment.name}
+                            </a>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                void deleteNoteAttachment({
+                                  organizationId: params.organizationId,
+                                  noteId: note.id,
+                                  attachmentId: attachment.id,
+                                }).then(invalidate)
+                              }
+                            >
+                              {t('notes.attachments.remove')}
+                            </Button>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+
+                  <div class="mt-3 flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        updateMutation.mutate({ noteId: note.id, isPinned: !note.isPinned })
+                      }
+                    >
+                      {note.isPinned ? t('notes.actions.unpin') : t('notes.actions.pin')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        updateMutation.mutate({ noteId: note.id, isArchived: !note.isArchived })
+                      }
+                    >
+                      {note.isArchived ? t('notes.actions.unarchive') : t('notes.actions.archive')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditingId(note.id);
+                        setEditingContent(note.content);
+                      }}
+                    >
+                      {t('notes.actions.edit')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        attachmentNoteId = note.id;
+                        attachmentInput?.click();
+                      }}
+                    >
+                      {t('notes.attachments.add')}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => void removeNote(note)}>
+                      {t('notes.actions.delete')}
+                    </Button>
+                  </div>
+                </article>
+              )}
+            </For>
+          </div>
+        </Show>
+      </Show>
+
+      <input
+        ref={setAttachmentInput}
+        type="file"
+        class="hidden"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          const noteId = attachmentNoteId;
+          event.currentTarget.value = '';
+          if (!file || noteId.length === 0) {
+            return;
+          }
+          void uploadNoteAttachment({
+            organizationId: params.organizationId,
+            noteId,
+            file,
+          }).then(invalidate);
+        }}
+      />
+    </div>
+  );
+};

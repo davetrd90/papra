@@ -59,6 +59,10 @@ export async function getFileStreamFromMultipartForm({
     mimeType: string;
   }>();
 
+  // A text field named fileName, when it arrives before the file part, is the
+  // original document name. React Native can mangle the multipart filename.
+  let explicitFileName: string | undefined;
+
   const bb = createBusboy({
     headers,
     limits: {
@@ -67,7 +71,16 @@ export async function getFileStreamFromMultipartForm({
     },
     defParamCharset: 'utf8',
   })
+    .on('field', (name, value) => {
+      if (name === 'fileName' && value.trim().length > 0) {
+        explicitFileName = value;
+      }
+    })
     .on('file', (formFieldname, fileStream, info) => {
+      // Busboy can destroy the file before the caller attaches its pipeline.
+      // A later pipeline still sees the error stored on the destroyed stream.
+      fileStream.on('error', () => {});
+
       if (formFieldname !== fieldName) {
         if (!bb.destroyed) {
           bb.destroy();
@@ -80,6 +93,7 @@ export async function getFileStreamFromMultipartForm({
             statusCode: 400,
           }),
         );
+        return;
       }
 
       fileStream.on('limit', () => {
@@ -89,7 +103,7 @@ export async function getFileStreamFromMultipartForm({
 
       resolve({
         fileStream,
-        fileName: info.filename,
+        fileName: explicitFileName ?? info.filename,
         mimeType: info.mimeType,
       });
     })
@@ -110,7 +124,14 @@ export async function getFileStreamFromMultipartForm({
       );
     });
 
-  Readable.fromWeb(body).pipe(bb);
+  const source = Readable.fromWeb(body);
+  source.on('error', (error) => {
+    // pipe() does not forward source errors. Destroying Busboy also fails its active file stream.
+    if (!bb.destroyed) {
+      bb.destroy(error);
+    }
+  });
+  source.pipe(bb);
 
   return promise;
 }

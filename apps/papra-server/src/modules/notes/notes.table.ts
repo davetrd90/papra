@@ -1,0 +1,82 @@
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { organizationsTable } from '../organizations/organizations.table';
+import { createPrimaryKeyField, createTimestampColumns } from '../shared/db/columns.helpers';
+import { usersTable } from '../users/users.table';
+import { noteAttachmentIdPrefix, noteIdPrefix, noteTagIdPrefix } from './notes.constants';
+
+export const notesTable = sqliteTable(
+  'notes',
+  {
+    ...createPrimaryKeyField({ prefix: noteIdPrefix }),
+    ...createTimestampColumns(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizationsTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    createdBy: text('created_by').references(() => usersTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'cascade',
+    }),
+    kind: text('kind').notNull().default('note'),
+    content: text('content').notNull().default(''),
+    isPinned: integer('is_pinned', { mode: 'boolean' }).notNull().default(false),
+    isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+    hasOpenTodo: integer('has_open_todo', { mode: 'boolean' }).notNull().default(false),
+    source: text('source'),
+    sourceId: text('source_id'),
+  },
+  (table) => [
+    index('notes_organization_id_index').on(table.organizationId),
+    index('notes_organization_archived_index').on(table.organizationId, table.isArchived),
+    uniqueIndex('notes_organization_source_id_index').on(
+      table.organizationId,
+      table.source,
+      table.sourceId,
+    ),
+  ],
+);
+
+export const noteTagsTable = sqliteTable(
+  'note_tags',
+  {
+    ...createPrimaryKeyField({ prefix: noteTagIdPrefix }),
+    noteId: text('note_id')
+      .notNull()
+      .references(() => notesTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizationsTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    name: text('name').notNull(),
+  },
+  (table) => [
+    uniqueIndex('note_tags_note_id_name_index').on(table.noteId, table.name),
+    index('note_tags_organization_id_index').on(table.organizationId),
+  ],
+);
+
+export const noteAttachmentsTable = sqliteTable(
+  'note_attachments',
+  {
+    ...createPrimaryKeyField({ prefix: noteAttachmentIdPrefix }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$default(() => new Date()),
+    noteId: text('note_id')
+      .notNull()
+      .references(() => notesTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizationsTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    originalName: text('original_name').notNull(),
+    originalSize: integer('original_size').notNull().default(0),
+    originalStorageKey: text('original_storage_key').notNull(),
+    originalSha256Hash: text('original_sha256_hash').notNull(),
+    mimeType: text('mime_type').notNull(),
+    fileEncryptionKeyWrapped: text('file_encryption_key_wrapped'),
+    fileEncryptionKekVersion: text('file_encryption_kek_version'),
+    fileEncryptionAlgorithm: text('file_encryption_algorithm'),
+  },
+  (table) => [
+    index('note_attachments_note_id_index').on(table.noteId),
+    index('note_attachments_organization_id_index').on(table.organizationId),
+  ],
+);
