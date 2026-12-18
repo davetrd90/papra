@@ -128,7 +128,7 @@ const BlockView: Component<{
               <li class="flex items-start gap-2">
                 <Show
                   when={item.taskIndex !== null}
-                  fallback={<span class="mt-2 size-1.5 rounded-full bg-muted-foreground" />}
+                  fallback={<span class="note-bullet mt-2 size-1.5 rounded-full bg-current" />}
                 >
                   <input
                     type="checkbox"
@@ -141,7 +141,7 @@ const BlockView: Component<{
                     }}
                   />
                 </Show>
-                <span class={item.checked ? 'text-muted-foreground line-through' : ''}>
+                <span class={item.checked ? 'note-task-done line-through' : ''}>
                   <Inlines inlines={item.inlines} />
                 </span>
               </li>

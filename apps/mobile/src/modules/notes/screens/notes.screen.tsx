@@ -225,28 +225,34 @@ export function NotesScreen() {
         <View style={[styles.composer, surfaceStyle(draftBackground)]}>
           <View style={styles.toolbar}>
             <Pressable onPress={() => setDraft((value) => `${value}**`)}>
-              <Text style={styles.tool}>B</Text>
+              <Text style={[styles.tool, { color: textColor(draftBackground, themeColors.foreground) }]}>B</Text>
             </Pressable>
             <Pressable onPress={() => setDraft((value) => `${value}*`)}>
-              <Text style={styles.tool}>I</Text>
+              <Text style={[styles.tool, { color: textColor(draftBackground, themeColors.foreground) }]}>I</Text>
             </Pressable>
             <Pressable onPress={() => setDraft((value) => `${value}\n- `)}>
-              <Icon name="list" size={18} color={themeColors.foreground} />
+              <Icon name="list" size={18} color={textColor(draftBackground, themeColors.foreground)} />
             </Pressable>
             <Pressable onPress={() => setDraft((value) => `${value}\n- [ ] `)}>
-              <Icon name="check-square" size={18} color={themeColors.foreground} />
+              <Icon
+                name="check-square"
+                size={18}
+                color={textColor(draftBackground, themeColors.foreground)}
+              />
             </Pressable>
             <Pressable onPress={() => setPreview((value) => !value)}>
-              <Text style={styles.tool}>{preview ? t.notes.write : t.notes.preview}</Text>
+              <Text style={[styles.tool, { color: textColor(draftBackground, themeColors.foreground) }]}>
+                {preview ? t.notes.write : t.notes.preview}
+              </Text>
             </Pressable>
             <View style={styles.kindSwitch}>
               <Pressable onPress={() => setKind('blinko')}>
-                <Text style={[styles.tool, kind === 'blinko' && styles.toolSelected]}>
+                <Text style={{ color: textColor(draftBackground, themeColors.foreground), fontWeight: '700' }}>
                   {t.notes.kindQuick}
                 </Text>
               </Pressable>
               <Pressable onPress={() => setKind('note')}>
-                <Text style={[styles.tool, kind === 'note' && styles.toolSelected]}>
+                <Text style={{ color: textColor(draftBackground, themeColors.foreground), fontWeight: '700' }}>
                   {t.notes.kindNote}
                 </Text>
               </Pressable>
@@ -307,10 +313,12 @@ export function NotesScreen() {
         >
           <PatternOverlay pattern={noteSurface(note.background).pattern} />
           <View style={styles.cardMeta}>
-            <Text style={styles.kind}>
+            <Text style={[styles.kind, { color: textColor(note.background, themeColors.primary) }]}>
               {note.kind === 'blinko' ? t.notes.kindQuick : t.notes.kindNote}
             </Text>
-            {note.isPinned ? <Icon name="bookmark" size={14} color={themeColors.primary} /> : null}
+            {note.isPinned ? (
+              <Icon name="bookmark" size={14} color={textColor(note.background, themeColors.primary)} />
+            ) : null}
           </View>
           {editingId === note.id ? (
             <TextInput
@@ -331,13 +339,13 @@ export function NotesScreen() {
           )}
           <View style={styles.tags}>
             {note.tags.map((tag) => (
-              <Text key={tag} style={styles.tag}>
+              <Text key={tag} style={[styles.tag, { color: textColor(note.background, themeColors.foreground) }]}>
                 #{tag}
               </Text>
             ))}
           </View>
           {note.attachments.length > 0 ? (
-            <Text style={styles.attachmentCount}>
+            <Text style={[styles.attachmentCount, { color: textColor(note.background, themeColors.mutedForeground) }]}>
               {t.notes.addAttachment}:{' '}
               {note.attachments.map((attachment) => attachment.name).join(', ')}
             </Text>
@@ -352,12 +360,16 @@ export function NotesScreen() {
             {editingId === note.id ? (
               <>
                 <Pressable onPress={() => setEditingId(null)}>
-                  <Text style={styles.action}>{t.notes.actions.cancel}</Text>
+                  <Text style={[styles.action, { color: textColor(note.background, themeColors.mutedForeground) }]}>
+                    {t.notes.actions.cancel}
+                  </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => changeNote.mutate({ noteId: note.id, content: editingContent })}
                 >
-                  <Text style={styles.action}>{t.notes.actions.save}</Text>
+                  <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>
+                    {t.notes.actions.save}
+                  </Text>
                 </Pressable>
               </>
             ) : (
@@ -365,7 +377,7 @@ export function NotesScreen() {
                 <Pressable
                   onPress={() => changeNote.mutate({ noteId: note.id, isPinned: !note.isPinned })}
                 >
-                  <Text style={styles.action}>
+                  <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>
                     {note.isPinned ? t.notes.actions.unpin : t.notes.actions.pin}
                   </Text>
                 </Pressable>
@@ -374,7 +386,7 @@ export function NotesScreen() {
                     changeNote.mutate({ noteId: note.id, isArchived: !note.isArchived })
                   }
                 >
-                  <Text style={styles.action}>
+                  <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>
                     {note.isArchived ? t.notes.actions.unarchive : t.notes.actions.archive}
                   </Text>
                 </Pressable>
@@ -384,10 +396,14 @@ export function NotesScreen() {
                     setEditingContent(note.content);
                   }}
                 >
-                  <Text style={styles.action}>{t.notes.actions.edit}</Text>
+                  <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>
+                    {t.notes.actions.edit}
+                  </Text>
                 </Pressable>
                 <Pressable onPress={() => void removeNote(note.id)}>
-                  <Text style={styles.action}>{t.notes.actions.delete}</Text>
+                  <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>
+                    {t.notes.actions.delete}
+                  </Text>
                 </Pressable>
               </>
             )}

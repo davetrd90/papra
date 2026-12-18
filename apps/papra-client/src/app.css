@@ -203,9 +203,41 @@
     radial-gradient(120% 36px at 100% 0%, rgba(20, 90, 80, 0.12), transparent 72%);
   color: #16332e;
 }
-.note-surface[data-note-background]:not([data-note-background='default']) :is(.text-muted-foreground, .text-primary) {
+/* Colored notes paint their own ink. Theme muted, primary, and foreground
+   colors are for the page, and they wash out on these backgrounds. */
+.note-ink :is(.text-muted-foreground, .text-primary, .text-foreground, .text-primary-foreground) {
+  color: inherit !important;
+  opacity: 1 !important;
+}
+
+.note-ink :is(button, a),
+.note-ink button:hover {
+  color: inherit !important;
+}
+
+.note-ink .note-action {
+  font-weight: 650;
+}
+
+.note-ink .note-badge,
+.note-ink .note-chip {
+  background: color-mix(in srgb, currentColor 16%, transparent);
   color: inherit;
-  opacity: 0.78;
+  font-weight: 650;
+}
+
+.note-ink .note-task-done {
+  color: inherit !important;
+  opacity: 0.8;
+  text-decoration: line-through;
+}
+
+.note-ink .note-bullet {
+  background: currentColor;
+}
+
+.note-ink input[type='checkbox'] {
+  accent-color: currentColor;
 }
 
 * {

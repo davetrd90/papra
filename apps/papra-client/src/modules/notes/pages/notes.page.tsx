@@ -241,6 +241,7 @@ export const NotesPage: Component = () => {
       <Show when={getFilter() !== 'archived'}>
         <section
           class="rounded-3xl border border-foreground/10 bg-card/70 p-3"
+          classList={{ 'note-ink': getDraftBackground() !== 'default' }}
           style={noteSurfaceStyle(getDraftBackground())}
         >
           <div class="mb-2 flex flex-wrap items-center gap-1">
@@ -330,16 +331,29 @@ export const NotesPage: Component = () => {
               {(note) => (
                 <article
                   class="rounded-3xl border border-foreground/10 bg-card/75 p-4"
-                  classList={{ 'ring-2 ring-primary/70': note.isPinned }}
+                  classList={{
+                    'ring-2 ring-primary/70': note.isPinned && (note.background ?? 'default') === 'default',
+                    'ring-2 ring-current': note.isPinned && (note.background ?? 'default') !== 'default',
+                    'note-ink': (note.background ?? 'default') !== 'default',
+                  }}
                   style={noteSurfaceStyle((note.background ?? 'default') as NoteBackgroundId)}
                 >
-                  <div class="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-                    <span class="rounded-full bg-primary/15 px-2 py-0.5 text-foreground">
+                  <div
+                    class="mb-2 flex items-center gap-2 text-xs font-medium"
+                    classList={{ 'text-muted-foreground': (note.background ?? 'default') === 'default' }}
+                  >
+                    <span
+                      class="rounded-full px-2 py-0.5"
+                      classList={{
+                        'note-badge': (note.background ?? 'default') !== 'default',
+                        'bg-primary/15 text-foreground': (note.background ?? 'default') === 'default',
+                      }}
+                    >
                       {note.kind === 'blinko' ? t('notes.kind.blinko') : t('notes.kind.note')}
                     </span>
                     <span>{formatRelativeTime(note.updatedAt)}</span>
                     <Show when={note.isPinned}>
-                      <div class="i-tabler-pin size-3.5 text-primary" />
+                      <div class="i-tabler-pin size-3.5" />
                     </Show>
                   </div>
 
@@ -382,7 +396,11 @@ export const NotesPage: Component = () => {
                       {(tag) => (
                         <button
                           type="button"
-                          class="rounded-full bg-muted px-2 py-0.5 text-xs text-primary"
+                          class="rounded-full px-2 py-0.5 text-xs"
+                          classList={{
+                            'note-chip': (note.background ?? 'default') !== 'default',
+                            'bg-muted text-primary': (note.background ?? 'default') === 'default',
+                          }}
                           onClick={() => setTag(tag)}
                         >
                           #{tag}
@@ -397,7 +415,8 @@ export const NotesPage: Component = () => {
                         {(attachment) => (
                           <li class="flex items-center justify-between gap-2 text-sm">
                             <a
-                              class="truncate text-primary"
+                              class="truncate"
+                              classList={{ 'text-primary': (note.background ?? 'default') === 'default' }}
                               href={`/api/organizations/${params.organizationId}/notes/${note.id}/attachments/${attachment.id}`}
                             >
                               {attachment.name}
@@ -433,6 +452,7 @@ export const NotesPage: Component = () => {
                     <Button
                       size="sm"
                       variant="ghost"
+                      class="note-action font-semibold"
                       onClick={() =>
                         updateMutation.mutate({ noteId: note.id, isPinned: !note.isPinned })
                       }
@@ -442,6 +462,7 @@ export const NotesPage: Component = () => {
                     <Button
                       size="sm"
                       variant="ghost"
+                      class="note-action"
                       onClick={() =>
                         updateMutation.mutate({ noteId: note.id, isArchived: !note.isArchived })
                       }
@@ -451,6 +472,7 @@ export const NotesPage: Component = () => {
                     <Button
                       size="sm"
                       variant="ghost"
+                      class="note-action"
                       onClick={() => {
                         setEditingId(note.id);
                         setEditingContent(note.content);
@@ -461,6 +483,7 @@ export const NotesPage: Component = () => {
                     <Button
                       size="sm"
                       variant="ghost"
+                      class="note-action"
                       onClick={() => {
                         attachmentNoteId = note.id;
                         attachmentInput?.click();
@@ -468,7 +491,12 @@ export const NotesPage: Component = () => {
                     >
                       {t('notes.attachments.add')}
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => void removeNote(note)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      class="note-action"
+                      onClick={() => void removeNote(note)}
+                    >
                       {t('notes.actions.delete')}
                     </Button>
                   </div>
