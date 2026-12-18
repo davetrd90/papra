@@ -75,7 +75,7 @@ function setupCreateNoteRoute({ app, db }: RouteDefinitionContext) {
     async (context) => {
       const { userId } = getUser({ context });
       const { organizationId } = context.req.valid('param');
-      const { content, kind } = context.req.valid('json');
+      const { content, kind, background } = context.req.valid('json');
       await ensureMember({ db, userId, organizationId });
 
       const { note } = await createOrganizationNote({
@@ -83,6 +83,7 @@ function setupCreateNoteRoute({ app, db }: RouteDefinitionContext) {
         userId,
         content,
         kind,
+        background,
         notesRepository: createNotesRepository({ db }),
       });
 

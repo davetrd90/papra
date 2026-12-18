@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { getThemeFromPreference, isValidThemePreference } from './theme.models';
+import {
+  getPaletteFromPreference,
+  getThemeFromPreference,
+  isValidThemePreference,
+} from './theme.models';
 
 describe('theme models', () => {
   describe('isValidThemePreference', () => {
@@ -7,6 +11,9 @@ describe('theme models', () => {
       expect(isValidThemePreference('light')).toBe(true);
       expect(isValidThemePreference('dark')).toBe(true);
       expect(isValidThemePreference('system')).toBe(true);
+      expect(isValidThemePreference('ocean')).toBe(true);
+      expect(isValidThemePreference('ember')).toBe(true);
+      expect(isValidThemePreference('grove')).toBe(true);
 
       expect(isValidThemePreference('invalid')).toBe(false);
       expect(isValidThemePreference(123)).toBe(false);
@@ -36,6 +43,13 @@ describe('theme models', () => {
       expect(getThemeFromPreference({ themePreference: 'system', systemTheme: 'light' })).toBe(
         'light',
       );
+
+      expect(getThemeFromPreference({ themePreference: 'ocean', systemTheme: 'light' })).toBe(
+        'dark',
+      );
+      expect(getPaletteFromPreference('ocean')).toBe('ocean');
+      expect(getPaletteFromPreference('dark')).toBe(null);
+      expect(getPaletteFromPreference('light')).toBe(null);
     });
   });
 });

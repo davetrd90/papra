@@ -2,7 +2,7 @@ import type { Readable } from 'node:stream';
 import type { StorageService } from '../storage/drivers/drivers.models';
 import type { NotesRepository } from './notes.repository';
 import type { BlinkoNoteDraft } from './notes-content.models';
-import type { NoteFilter, NoteKind } from './notes.constants';
+import type { NoteBackground, NoteFilter, NoteKind } from './notes.constants';
 import { PassThrough, Readable as NodeReadable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { generateId } from '../shared/random/ids';
@@ -26,12 +26,14 @@ export async function createOrganizationNote({
   userId,
   content,
   kind,
+  background = 'default',
   notesRepository,
 }: {
   organizationId: string;
   userId?: string;
   content: string;
   kind: NoteKind;
+  background?: NoteBackground;
   notesRepository: NotesRepository;
 }) {
   const tags = extractNoteTags(content);
@@ -40,6 +42,7 @@ export async function createOrganizationNote({
     createdBy: userId,
     kind,
     content,
+    background,
     hasOpenTodo: hasOpenTodo(content),
   });
 
@@ -59,6 +62,7 @@ export async function updateOrganizationNote({
   kind,
   isPinned,
   isArchived,
+  background,
   notesRepository,
 }: {
   noteId: string;
@@ -67,6 +71,7 @@ export async function updateOrganizationNote({
   kind?: NoteKind;
   isPinned?: boolean;
   isArchived?: boolean;
+  background?: NoteBackground;
   notesRepository: NotesRepository;
 }) {
   const { note: existing } = await notesRepository.getNote({ noteId, organizationId });
@@ -84,6 +89,7 @@ export async function updateOrganizationNote({
       ...(kind === undefined ? {} : { kind }),
       ...(isPinned === undefined ? {} : { isPinned }),
       ...(isArchived === undefined ? {} : { isArchived }),
+      ...(background === undefined ? {} : { background }),
       updatedAt: new Date(),
     },
   });

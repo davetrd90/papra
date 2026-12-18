@@ -19,3 +19,21 @@ export const NOTE_ATTACHMENT_MAX_BYTES = 26_214_400;
 export const NOTE_LIST_LIMIT = 200;
 
 export const BLINKO_IMPORT_SOURCE = 'blinko';
+
+export const NOTE_BACKGROUNDS = [
+  'default',
+  'coral',
+  'amber',
+  'sage',
+  'sky',
+  'lilac',
+  'rose',
+  'stone',
+  'ink',
+  'ruled',
+  'grid',
+  'dots',
+  'waves',
+] as const;
+export type NoteBackground = (typeof NOTE_BACKGROUNDS)[number];
+export const DEFAULT_NOTE_BACKGROUND: NoteBackground = 'default';

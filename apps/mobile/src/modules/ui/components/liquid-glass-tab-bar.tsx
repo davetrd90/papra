@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImportDrawer } from '@/modules/documents/components/import-drawer';
 import { Icon } from '@/modules/ui/components/icon';
 import type { IconName } from '@/modules/ui/components/icon';
-import { useColorScheme } from '@/modules/ui/providers/use-color-scheme';
+import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
 
 const TAB_ICONS: Record<string, IconName> = {
@@ -19,30 +19,31 @@ const TAB_ICONS: Record<string, IconName> = {
 
 export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const themeColors = useThemeColor();
-  const colorScheme = useColorScheme();
+  const { isDark } = usePapraTheme();
   const insets = useSafeAreaInsets();
-  const isDark = colorScheme !== 'light';
   const [isImportOpen, setIsImportOpen] = useState(false);
 
   return (
     <View
       style={[
         styles.frame,
-        { paddingBottom: Math.max(insets.bottom, 10), backgroundColor: themeColors.background },
+        { paddingBottom: Math.max(insets.bottom, 10), backgroundColor: 'transparent' },
       ]}
     >
       <View
         style={[
           styles.shell,
           {
-            borderColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.7)',
-            shadowColor: isDark ? '#d9ff7a' : '#000',
+            borderColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.75)',
+            shadowColor: themeColors.primary,
           },
         ]}
       >
         <BlurView
-          intensity={isDark ? 55 : 70}
+          intensity={isDark ? 70 : 80}
           tint={isDark ? 'dark' : 'light'}
+          experimentalBlurMethod="dimezisBlurView"
+          blurReductionFactor={2}
           style={StyleSheet.absoluteFill}
         />
         <View
@@ -50,7 +51,7 @@ export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabB
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: isDark ? 'rgba(22,21,19,0.42)' : 'rgba(255,255,255,0.38)',
+              backgroundColor: isDark ? 'rgba(12,12,12,0.28)' : 'rgba(255,255,255,0.34)',
             },
           ]}
         />

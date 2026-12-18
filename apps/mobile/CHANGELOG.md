@@ -7,6 +7,8 @@
 - The bottom bar is a floating liquid-glass bar, with Notes between Search and the import button.
 - Notes are stored with the organization: quick entry, Markdown, tags, checklists, pinning, archiving, attachments, and search.
 - Files whose names contain `#` or other special characters upload from the share sheet and from import, and keep their original name.
+- Dark, Light, Ocean, Ember, and Grove themes, saved on the device. Dark stays the default.
+- Each note can use a Keep-style color or an original pattern background.
 
 ## 1.2.0
 

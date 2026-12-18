@@ -13,6 +13,7 @@ export type Note = {
   id: string;
   organizationId: string;
   kind: NoteKind;
+  background: string;
   content: string;
   isPinned: boolean;
   isArchived: boolean;

@@ -4,11 +4,8 @@
  */
 
 import type { ThemeColors } from '../theme.constants';
-import { colors } from '../theme.constants';
-import { useColorScheme } from './use-color-scheme';
+import { usePapraTheme } from './papra-theme.provider';
 
 export function useThemeColor(): ThemeColors {
-  const theme = useColorScheme() ?? 'light';
-
-  return colors[theme];
+  return usePapraTheme().colors;
 }

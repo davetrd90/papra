@@ -85,9 +85,13 @@ describe('notes e2e', () => {
     expect(created.status).to.eql(201);
     const { note } = (await created.json()) as any;
     expect(note.kind).to.eql('blinko');
+    expect(note.background).to.eql('default');
     expect(note.tags).to.eql(['groceries']);
     expect(note.hasOpenTodo).to.eql(true);
     expect(note.isPinned).to.eql(false);
+
+    const colored = await update(note.id, { background: 'coral' });
+    expect(((await colored.json()) as any).note.background).to.eql('coral');
 
     const pinned = await update(note.id, { isPinned: true });
     expect(pinned.status).to.eql(200);
@@ -201,6 +205,7 @@ describe('notes e2e', () => {
       updatedAt: '2024-03-04T08:00:00.000Z',
     });
     expect(active.notes[0].tags).to.eql(['payroll']);
+    expect(active.notes[0].background).to.eql('default');
     expect(active.notes[0].attachments).to.have.length(1);
     expect(active.notes[0].attachments[0].name).to.eql('timesheet.txt');
 

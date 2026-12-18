@@ -1,4 +1,4 @@
-import type { Component } from 'solid-js';
+import type { Component, JSX } from 'solid-js';
 import type { Note, NoteFilter, NoteKind } from '../notes.types';
 import { useParams } from '@solidjs/router';
 import { useMutation, useQuery } from '@tanstack/solid-query';
@@ -11,7 +11,10 @@ import { Button } from '@/modules/ui/components/button';
 import { EmptyState } from '@/modules/ui/components/empty';
 import { createToast } from '@/modules/ui/components/sonner';
 import { TextField, TextFieldRoot } from '@/modules/ui/components/textfield';
+import { NoteBackgroundPicker } from '../components/note-background-picker.component';
 import { NoteMarkdown } from '../components/note-markdown.component';
+import type { NoteBackgroundId } from '../note-backgrounds';
+import { NOTE_BACKGROUND_STYLES } from '../note-backgrounds';
 import { toggleMarkdownTask } from '../notes-markdown.models';
 import {
   createNote,
@@ -25,6 +28,17 @@ import {
 
 const FILTERS: NoteFilter[] = ['all', 'blinko', 'note', 'todo', 'archived'];
 
+function noteSurfaceStyle(background: NoteBackgroundId): JSX.CSSProperties {
+  const surface = NOTE_BACKGROUND_STYLES[background] ?? NOTE_BACKGROUND_STYLES.default;
+
+  return {
+    'background-color': surface.backgroundColor,
+    'color': surface.color,
+    'background-image': surface.backgroundImage,
+    'background-size': surface.backgroundSize,
+  };
+}
+
 export const NotesPage: Component = () => {
   const params = useParams();
   const { t, formatRelativeTime } = useI18n();
@@ -35,6 +49,7 @@ export const NotesPage: Component = () => {
   const [getTag, setTag] = createSignal('');
   const [getDraft, setDraft] = createSignal('');
   const [getKind, setKind] = createSignal<NoteKind>('blinko');
+  const [getDraftBackground, setDraftBackground] = createSignal<NoteBackgroundId>('default');
   const [getPreview, setPreview] = createSignal(false);
   const [getEditingId, setEditingId] = createSignal<string>();
   const [getEditingContent, setEditingContent] = createSignal('');
@@ -82,9 +97,11 @@ export const NotesPage: Component = () => {
         organizationId: params.organizationId,
         content: getDraft(),
         kind: getKind(),
+        background: getDraftBackground(),
       }),
     onSuccess: async () => {
       setDraft('');
+      setDraftBackground('default');
       setPreview(false);
       await invalidate();
       createToast({ type: 'success', message: t('notes.saved') });
@@ -98,6 +115,7 @@ export const NotesPage: Component = () => {
       kind?: NoteKind;
       isPinned?: boolean;
       isArchived?: boolean;
+      background?: NoteBackgroundId;
     }) => updateNote({ organizationId: params.organizationId, ...input }),
     onSuccess: async () => {
       setEditingId(undefined);
@@ -221,7 +239,10 @@ export const NotesPage: Component = () => {
       </div>
 
       <Show when={getFilter() !== 'archived'}>
-        <section class="rounded-3xl border border-white/15 bg-card/70 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl">
+        <section
+          class="rounded-3xl border border-foreground/10 bg-card/70 p-3"
+          style={noteSurfaceStyle(getDraftBackground())}
+        >
           <div class="mb-2 flex flex-wrap items-center gap-1">
             <Button size="icon" variant="ghost" onClick={() => insertMarkup('**')}>
               <div class="i-tabler-bold size-4" />
@@ -274,6 +295,9 @@ export const NotesPage: Component = () => {
               <NoteMarkdown content={getDraft()} />
             </div>
           </Show>
+          <div class="mt-2">
+            <NoteBackgroundPicker value={getDraftBackground()} onChange={setDraftBackground} />
+          </div>
           <div class="mt-2 flex justify-end">
             <Button
               disabled={getDraft().trim().length === 0 || createMutation.isPending}
@@ -305,11 +329,9 @@ export const NotesPage: Component = () => {
             <For each={query.data?.notes ?? []}>
               {(note) => (
                 <article
-                  class="rounded-3xl border border-white/10 bg-card/75 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl"
-                  classList={{
-                    'ring-1 ring-primary/50 shadow-[0_0_24px_rgba(217,255,122,0.18)]':
-                      note.isPinned,
-                  }}
+                  class="rounded-3xl border border-foreground/10 bg-card/75 p-4"
+                  classList={{ 'ring-2 ring-primary/70': note.isPinned }}
+                  style={noteSurfaceStyle((note.background ?? 'default') as NoteBackgroundId)}
                 >
                   <div class="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
                     <span class="rounded-full bg-primary/15 px-2 py-0.5 text-foreground">
@@ -399,6 +421,14 @@ export const NotesPage: Component = () => {
                     </ul>
                   </Show>
 
+                  <div class="mt-3">
+                    <NoteBackgroundPicker
+                      value={note.background ?? 'default'}
+                      onChange={(background) =>
+                        updateMutation.mutate({ noteId: note.id, background })
+                      }
+                    />
+                  </div>
                   <div class="mt-3 flex flex-wrap gap-1">
                     <Button
                       size="sm"

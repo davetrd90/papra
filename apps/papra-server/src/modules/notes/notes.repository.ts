@@ -1,9 +1,9 @@
 import type { Database } from '../app/database/database.types';
-import type { NoteFilter, NoteKind } from './notes.constants';
+import type { NoteBackground, NoteFilter, NoteKind } from './notes.constants';
 import type { NoteAttachment, NoteDto } from './notes.types';
+import { NOTE_BACKGROUNDS, NOTE_LIST_LIMIT } from './notes.constants';
 import { injectArguments } from '@corentinth/chisels';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { NOTE_LIST_LIMIT } from './notes.constants';
 import { noteAttachmentsTable, notesTable, noteTagsTable } from './notes.table';
 
 export type NotesRepository = ReturnType<typeof createNotesRepository>;
@@ -148,6 +148,7 @@ async function insertNote({
   isPinned = false,
   isArchived = false,
   hasOpenTodo,
+  background = 'default',
   source,
   sourceId,
   createdAt,
@@ -161,6 +162,7 @@ async function insertNote({
   isPinned?: boolean;
   isArchived?: boolean;
   hasOpenTodo: boolean;
+  background?: NoteBackground;
   source?: string | null;
   sourceId?: string | null;
   createdAt?: Date;
@@ -177,6 +179,7 @@ async function insertNote({
       isPinned,
       isArchived,
       hasOpenTodo,
+      background,
       source: source ?? null,
       sourceId: sourceId ?? null,
       ...(createdAt === undefined ? {} : { createdAt }),
@@ -205,6 +208,7 @@ async function updateNote({
     isPinned?: boolean;
     isArchived?: boolean;
     hasOpenTodo?: boolean;
+    background?: NoteBackground;
     createdAt?: Date;
     updatedAt?: Date;
   };
@@ -407,6 +411,7 @@ async function attachRelations({
     createdBy: note.createdBy,
     createdAt: note.createdAt,
     updatedAt: note.updatedAt,
+    background: isNoteBackground(note.background) ? note.background : 'default',
     tags: tags.filter((tag) => tag.noteId === note.id).map((tag) => tag.name),
     attachments: attachments
       .filter((attachment) => attachment.noteId === note.id)
@@ -422,6 +427,10 @@ function toAttachmentDto(attachment: NoteAttachment) {
     size: attachment.originalSize,
     createdAt: attachment.createdAt,
   };
+}
+
+function isNoteBackground(value: string): value is NoteBackground {
+  return (NOTE_BACKGROUNDS as readonly string[]).includes(value);
 }
 
 function escapeLike(value: string) {

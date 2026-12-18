@@ -48,9 +48,9 @@ export const SidenavLayout: ParentComponent<{
   );
 
   return (
-    <div class="flex flex-row h-screen min-h-0 bg-background dark:bg-[radial-gradient(900px_circle_at_0%_0%,rgba(217,255,122,0.09),transparent_42%),linear-gradient(180deg,#161513,#0d0c0b)]">
+    <div class="papra-app-shell flex flex-row h-screen min-h-0">
       <div class="w-304px flex-shrink-0 hidden lg:block p-3">
-        <div class="h-full overflow-hidden rounded-[28px] border border-black/10 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_12px_40px_rgba(0,0,0,0.08)] backdrop-blur-2xl dark:border-white/18 dark:bg-white/8 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_18px_50px_rgba(0,0,0,0.45)]">
+        <div class="papra-glass-nav h-full overflow-hidden rounded-[28px] backdrop-blur-2xl">
           <props.sideNav />
         </div>
       </div>
@@ -65,10 +65,7 @@ export const SidenavLayout: ParentComponent<{
                 <div class="i-tabler-menu-2 size-6" />
               </Button>
             </SheetTrigger>
-            <SheetContent
-              side="left"
-              class="border-white/15 bg-background/80 p-0! shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-2xl dark:bg-[#141311]/80"
-            >
+            <SheetContent side="left" class="papra-glass-nav p-0! backdrop-blur-2xl">
               <props.sideNav />
             </SheetContent>
           </Sheet>

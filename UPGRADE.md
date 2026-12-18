@@ -23,6 +23,7 @@ Applied automatically on container start (`start:with-migrations`), after upstre
 | `0030-documents-view-preferences` | `documents_view_preferences`          |
 | `0031-folders`                    | `folders`, plus `documents.folder_id` |
 | `0032-notes`                      | `notes`, `note_tags`, `note_attachments` |
+| `0033-note-backgrounds`           | `notes.background`                         |
 
 ## Folders
 

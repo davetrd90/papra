@@ -16,11 +16,20 @@ export const ThemeSwitcher: Component = () => {
       value={getThemePreference()}
       onChange={(value) => setThemePreference(value as ThemePreference)}
     >
+      <DropdownMenuRadioItem value="dark" disabled={getThemePreference() === 'dark'}>
+        {t('layout.theme.dark')}
+      </DropdownMenuRadioItem>
       <DropdownMenuRadioItem value="light" disabled={getThemePreference() === 'light'}>
         {t('layout.theme.light')}
       </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="dark" disabled={getThemePreference() === 'dark'}>
-        {t('layout.theme.dark')}
+      <DropdownMenuRadioItem value="ocean" disabled={getThemePreference() === 'ocean'}>
+        {t('layout.theme.ocean')}
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="ember" disabled={getThemePreference() === 'ember'}>
+        {t('layout.theme.ember')}
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="grove" disabled={getThemePreference() === 'grove'}>
+        {t('layout.theme.grove')}
       </DropdownMenuRadioItem>
       <DropdownMenuRadioItem value="system" disabled={getThemePreference() === 'system'}>
         {t('layout.theme.system')}

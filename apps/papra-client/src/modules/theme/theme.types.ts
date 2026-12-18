@@ -1,2 +1,3 @@
 export type Theme = 'light' | 'dark';
-export type ThemePreference = Theme | 'system';
+export type AppPalette = 'ocean' | 'ember' | 'grove';
+export type ThemePreference = Theme | AppPalette | 'system';

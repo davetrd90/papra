@@ -160,6 +160,21 @@ export const CommandPaletteProvider: ParentComponent = (props) => {
           action: () => setThemePreference('dark'),
         },
         {
+          label: t('layout.theme.ocean'),
+          icon: 'i-tabler-droplet',
+          action: () => setThemePreference('ocean'),
+        },
+        {
+          label: t('layout.theme.ember'),
+          icon: 'i-tabler-flame',
+          action: () => setThemePreference('ember'),
+        },
+        {
+          label: t('layout.theme.grove'),
+          icon: 'i-tabler-leaf',
+          action: () => setThemePreference('grove'),
+        },
+        {
           label: t('layout.theme.system'),
           icon: 'i-tabler-device-laptop',
           action: () => setThemePreference('system'),

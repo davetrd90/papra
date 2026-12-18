@@ -88,8 +88,13 @@
           const stored = localStorage?.getItem('papra_color_mode');
           const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
           const isLight = stored === 'light' || (stored === 'system' && !systemPrefersDark);
+          const palettes = ['ocean', 'ember', 'grove'];
 
           document.documentElement.setAttribute('data-kb-theme', isLight ? 'light' : 'dark');
+
+          if (palettes.indexOf(stored) !== -1) {
+            document.documentElement.setAttribute('data-papra-palette', stored);
+          }
         } catch {}
       })();
     </script>

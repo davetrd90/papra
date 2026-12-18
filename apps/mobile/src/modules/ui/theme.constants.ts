@@ -33,10 +33,60 @@ const darkColors: ThemeColors = {
 
 export type ThemeColors = typeof lightColors;
 
-export const colors = {
-  light: lightColors,
-  dark: darkColors,
+const oceanColors: ThemeColors = {
+  foreground: '#e7f4f6',
+  background: '#07141c',
+  primary: '#7ee7ff',
+  primaryForeground: '#04141c',
+  muted: '#12303c',
+  mutedForeground: '#9bb8c2',
+  border: '#1c4554',
+  secondaryBackground: '#0d2230',
+  destructive: '#ff8d8d',
+  destructiveBackground: '#2a1618',
 };
+
+const emberColors: ThemeColors = {
+  foreground: '#f8efe6',
+  background: '#160e0c',
+  primary: '#ffb067',
+  primaryForeground: '#1a0d06',
+  muted: '#3a2418',
+  mutedForeground: '#cbb3a4',
+  border: '#4a2e1e',
+  secondaryBackground: '#241610',
+  destructive: '#ff8a7a',
+  destructiveBackground: '#3a1612',
+};
+
+const groveColors: ThemeColors = {
+  foreground: '#e7f3ea',
+  background: '#0c1610',
+  primary: '#8ee6a8',
+  primaryForeground: '#06210f',
+  muted: '#1a3324',
+  mutedForeground: '#a8c7b2',
+  border: '#234832',
+  secondaryBackground: '#12261a',
+  destructive: '#ff8d8d',
+  destructiveBackground: '#2a1618',
+};
+
+export const APP_THEME_IDS = ['dark', 'light', 'ocean', 'ember', 'grove'] as const;
+export type AppThemeId = (typeof APP_THEME_IDS)[number];
+export const DEFAULT_APP_THEME: AppThemeId = 'dark';
+
+export const colors: Record<AppThemeId, ThemeColors> = {
+  dark: darkColors,
+  light: lightColors,
+  ocean: oceanColors,
+  ember: emberColors,
+  grove: groveColors,
+};
+
+export function isDarkAppTheme(themeId: AppThemeId) {
+  return themeId !== 'light';
+}
 
 export const Fonts = Platform.select({
   ios: {

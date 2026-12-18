@@ -1,6 +1,6 @@
 import type { Expand } from '@corentinth/chisels';
 import type { noteAttachmentsTable, notesTable } from './notes.table';
-import type { NoteKind } from './notes.constants';
+import type { NoteBackground, NoteKind } from './notes.constants';
 
 export type Note = Expand<typeof notesTable.$inferSelect> & {
   kind: NoteKind;
@@ -29,4 +29,5 @@ export type NoteDto = {
   updatedAt: Date;
   tags: string[];
   attachments: NoteAttachmentDto[];
+  background: NoteBackground;
 };

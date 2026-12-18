@@ -21,6 +21,7 @@ export const notesTable = sqliteTable(
     isPinned: integer('is_pinned', { mode: 'boolean' }).notNull().default(false),
     isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
     hasOpenTodo: integer('has_open_todo', { mode: 'boolean' }).notNull().default(false),
+    background: text('background').notNull().default('default'),
     source: text('source'),
     sourceId: text('source_id'),
   },

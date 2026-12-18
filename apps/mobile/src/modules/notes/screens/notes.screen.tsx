@@ -1,4 +1,6 @@
+import type { NoteBackgroundId } from '../note-backgrounds';
 import type { NoteFilter, NoteKind } from '../notes.services';
+import { NOTE_BACKGROUNDS, noteSurface } from '../note-backgrounds';
 import type { ThemeColors } from '@/modules/ui/theme.constants';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
@@ -41,6 +43,7 @@ export function NotesScreen() {
   const [filter, setFilter] = useState<NoteFilter>('all');
   const [draft, setDraft] = useState('');
   const [kind, setKind] = useState<NoteKind>('blinko');
+  const [draftBackground, setDraftBackground] = useState<NoteBackgroundId>('default');
   const [preview, setPreview] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState('');
@@ -74,10 +77,12 @@ export function NotesScreen() {
         apiClient,
         content: draft,
         kind,
+        background: draftBackground,
       });
     },
     onSuccess: async () => {
       setDraft('');
+      setDraftBackground('default');
       setPreview(false);
       await invalidate();
     },
@@ -95,6 +100,7 @@ export function NotesScreen() {
       content?: string;
       isPinned?: boolean;
       isArchived?: boolean;
+      background?: string;
     }) => {
       if (currentOrganizationId == null) {
         throw new Error(t.documents.import.noOrganization);
@@ -216,7 +222,7 @@ export function NotesScreen() {
       </ScrollView>
 
       {filter !== 'archived' ? (
-        <View style={styles.composer}>
+        <View style={[styles.composer, surfaceStyle(draftBackground)]}>
           <View style={styles.toolbar}>
             <Pressable onPress={() => setDraft((value) => `${value}**`)}>
               <Text style={styles.tool}>B</Text>
@@ -247,12 +253,17 @@ export function NotesScreen() {
             </View>
           </View>
           {preview ? (
-            <Text style={styles.preview}>
+            <Text
+              style={[
+                styles.preview,
+                { color: textColor(draftBackground, themeColors.foreground) },
+              ]}
+            >
               {draft.length === 0 ? t.notes.composerPlaceholder : draft}
             </Text>
           ) : (
             <TextInput
-              style={styles.input}
+              style={[styles.input, { color: textColor(draftBackground, themeColors.foreground) }]}
               multiline
               value={draft}
               onChangeText={setDraft}
@@ -260,6 +271,12 @@ export function NotesScreen() {
               placeholderTextColor={themeColors.mutedForeground}
             />
           )}
+          <BackgroundPicker
+            value={draftBackground}
+            label={t.notes.background.label}
+            names={t.notes.background}
+            onChange={setDraftBackground}
+          />
           <Pressable
             style={[styles.save, draft.trim().length === 0 && styles.saveDisabled]}
             disabled={draft.trim().length === 0 || saveDraft.isPending}
@@ -284,7 +301,11 @@ export function NotesScreen() {
       ) : null}
 
       {notes.map((note) => (
-        <View key={note.id} style={[styles.card, note.isPinned && styles.cardPinned]}>
+        <View
+          key={note.id}
+          style={[styles.card, surfaceStyle(note.background), note.isPinned && styles.cardPinned]}
+        >
+          <PatternOverlay pattern={noteSurface(note.background).pattern} />
           <View style={styles.cardMeta}>
             <Text style={styles.kind}>
               {note.kind === 'blinko' ? t.notes.kindQuick : t.notes.kindNote}
@@ -299,7 +320,14 @@ export function NotesScreen() {
               onChangeText={setEditingContent}
             />
           ) : (
-            <Text style={styles.cardContent}>{note.content}</Text>
+            <Text
+              style={[
+                styles.cardContent,
+                { color: textColor(note.background, themeColors.foreground) },
+              ]}
+            >
+              {note.content}
+            </Text>
           )}
           <View style={styles.tags}>
             {note.tags.map((tag) => (
@@ -314,6 +342,12 @@ export function NotesScreen() {
               {note.attachments.map((attachment) => attachment.name).join(', ')}
             </Text>
           ) : null}
+          <BackgroundPicker
+            value={isNoteBackground(note.background) ? note.background : 'default'}
+            label={t.notes.background.label}
+            names={t.notes.background}
+            onChange={(background) => changeNote.mutate({ noteId: note.id, background })}
+          />
           <View style={styles.actions}>
             {editingId === note.id ? (
               <>
@@ -361,6 +395,146 @@ export function NotesScreen() {
         </View>
       ))}
     </ScrollView>
+  );
+}
+
+function isNoteBackground(value: string | undefined): value is NoteBackgroundId {
+  return NOTE_BACKGROUNDS.some((background) => background === value);
+}
+
+function surfaceStyle(background: string | undefined) {
+  const surface = noteSurface(background);
+
+  if (surface.backgroundColor === undefined) {
+    return {};
+  }
+
+  return { backgroundColor: surface.backgroundColor };
+}
+
+function textColor(background: string | undefined, fallback: string) {
+  return noteSurface(background).color ?? fallback;
+}
+
+function BackgroundPicker({
+  value,
+  label,
+  names,
+  onChange,
+}: {
+  value: NoteBackgroundId;
+  label: string;
+  names: Record<NoteBackgroundId, string>;
+  onChange: (background: NoteBackgroundId) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={label}>
+      <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }}>
+        {NOTE_BACKGROUNDS.map((background) => {
+          const surface = noteSurface(background);
+          const selected = value === background;
+
+          return (
+            <Pressable
+              key={background}
+              accessibilityRole="button"
+              accessibilityLabel={names[background]}
+              onPress={() => onChange(background)}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                borderWidth: selected ? 3 : 1,
+                borderColor: selected ? '#111' : 'rgba(0,0,0,0.2)',
+                backgroundColor: surface.backgroundColor ?? '#88888822',
+                overflow: 'hidden',
+              }}
+            >
+              <PatternOverlay pattern={surface.pattern} />
+            </Pressable>
+          );
+        })}
+      </View>
+    </ScrollView>
+  );
+}
+
+function PatternOverlay({ pattern }: { pattern?: 'ruled' | 'grid' | 'dots' | 'waves' }) {
+  if (pattern === undefined) {
+    return null;
+  }
+
+  if (pattern === 'ruled' || pattern === 'grid') {
+    return (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {Array.from({ length: 8 }, (_, index) => (
+          <View
+            key={`h-${index}`}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: 8 + index * 10,
+              height: 1,
+              backgroundColor: 'rgba(60,40,20,0.25)',
+            }}
+          />
+        ))}
+        {pattern === 'grid'
+          ? Array.from({ length: 4 }, (_, index) => (
+              <View
+                key={`v-${index}`}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: 6 + index * 8,
+                  width: 1,
+                  backgroundColor: 'rgba(40,70,100,0.25)',
+                }}
+              />
+            ))
+          : null}
+      </View>
+    );
+  }
+
+  if (pattern === 'dots') {
+    return (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {Array.from({ length: 12 }, (_, index) => (
+          <View
+            key={index}
+            style={{
+              position: 'absolute',
+              width: 3,
+              height: 3,
+              borderRadius: 2,
+              backgroundColor: 'rgba(70,58,36,0.45)',
+              left: (index % 4) * 7 + 3,
+              top: Math.floor(index / 4) * 8 + 4,
+            }}
+          />
+        ))}
+      </View>
+    );
+  }
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View
+        style={{
+          position: 'absolute',
+          left: -8,
+          right: -8,
+          bottom: -10,
+          height: 16,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          backgroundColor: 'rgba(20,90,80,0.18)',
+        }}
+      />
+    </View>
   );
 }
 
@@ -430,6 +604,7 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
       backgroundColor: themeColors.secondaryBackground,
       padding: 14,
       gap: 8,
+      overflow: 'hidden',
     },
     cardPinned: {
       borderColor: themeColors.primary,

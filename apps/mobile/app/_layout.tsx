@@ -9,7 +9,7 @@ import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { AppProviders } from '@/modules/app/providers/app-providers';
 import { ShareIntentHandler } from '@/modules/documents/components/share-intent-handler';
 
-import { useColorScheme } from '@/modules/ui/providers/use-color-scheme';
+import { PapraThemeProvider, usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import 'react-native-reanimated';
 import { LocaleProvider } from '@/modules/i18n/hooks/use-locale';
 
@@ -19,14 +19,16 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   return (
     <LocaleProvider>
-      <LocalizedLayout />
+      <PapraThemeProvider>
+        <LocalizedLayout />
+      </PapraThemeProvider>
     </LocaleProvider>
   );
 }
 
 function LocalizedLayout() {
   const t = useAppTranslations();
-  const colorScheme = useColorScheme();
+  const theme = usePapraTheme();
 
   useEffect(() => {
     void SplashScreen.hideAsync().catch(() => undefined);
@@ -36,7 +38,20 @@ function LocalizedLayout() {
     <ShareIntentProvider>
       <AppProviders>
         <GestureHandlerRootView style={{ flex: 1 }}>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <ThemeProvider
+            value={{
+              ...(theme.isDark ? DarkTheme : DefaultTheme),
+              colors: {
+                ...(theme.isDark ? DarkTheme : DefaultTheme).colors,
+                primary: theme.colors.primary,
+                background: theme.colors.background,
+                card: theme.colors.secondaryBackground,
+                text: theme.colors.foreground,
+                border: theme.colors.border,
+                notification: theme.colors.destructive,
+              },
+            }}
+          >
             <Stack>
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="config/server-selection" options={{ headerShown: false }} />
@@ -51,7 +66,7 @@ function LocalizedLayout() {
               />
             </Stack>
             <ShareIntentHandler />
-            <StatusBar style="auto" />
+            <StatusBar style={theme.isDark ? 'light' : 'dark'} />
           </ThemeProvider>
         </GestureHandlerRootView>
       </AppProviders>

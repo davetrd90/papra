@@ -1,8 +1,17 @@
 import type { ParentComponent } from 'solid-js';
 import type { Theme, ThemePreference } from './theme.types';
 import { createContext, createSignal, onCleanup, useContext } from 'solid-js';
-import { DEFAULT_THEME_PREFERENCE, THEME_ATTRIBUTE, THEME_STORAGE_KEY } from './theme.constants';
-import { getThemeFromPreference, isValidThemePreference } from './theme.models';
+import {
+  DEFAULT_THEME_PREFERENCE,
+  PALETTE_ATTRIBUTE,
+  THEME_ATTRIBUTE,
+  THEME_STORAGE_KEY,
+} from './theme.constants';
+import {
+  getPaletteFromPreference,
+  getThemeFromPreference,
+  isValidThemePreference,
+} from './theme.models';
 
 const themeContext = createContext<{
   getTheme: () => Theme;
@@ -47,27 +56,44 @@ export const ThemeProvider: ParentComponent = (props) => {
       systemTheme: systemTheme(),
     });
 
-  const applyTheme = (theme: Theme) => {
-    document.documentElement.setAttribute(THEME_ATTRIBUTE, theme);
+  const applyTheme = (preference: ThemePreference, scheme: Theme) => {
+    document.documentElement.setAttribute(THEME_ATTRIBUTE, scheme);
+    const palette = getPaletteFromPreference(preference);
+
+    if (palette === null) {
+      document.documentElement.removeAttribute(PALETTE_ATTRIBUTE);
+      return;
+    }
+
+    document.documentElement.setAttribute(PALETTE_ATTRIBUTE, palette);
   };
 
   const setThemePreference = (newPreference: ThemePreference) => {
     setLocalThemePreference(newPreference);
     localStorage.setItem(THEME_STORAGE_KEY, newPreference);
-
-    const newTheme = getThemeFromPreference({
-      themePreference: newPreference,
-      systemTheme: systemTheme(),
-    });
-    applyTheme(newTheme);
+    applyTheme(
+      newPreference,
+      getThemeFromPreference({
+        themePreference: newPreference,
+        systemTheme: systemTheme(),
+      }),
+    );
   };
+
+  applyTheme(
+    getLocalThemePreference(),
+    getThemeFromPreference({
+      themePreference: getLocalThemePreference(),
+      systemTheme: systemTheme(),
+    }),
+  );
 
   const handleSystemThemeChange = (e: MediaQueryListEvent) => {
     const newSystemTheme: Theme = e.matches ? 'dark' : 'light';
     setSystemTheme(newSystemTheme);
 
     if (getLocalThemePreference() === 'system') {
-      applyTheme(newSystemTheme);
+      applyTheme('system', newSystemTheme);
     }
   };
 

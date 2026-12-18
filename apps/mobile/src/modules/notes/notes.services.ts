@@ -18,6 +18,7 @@ export type Note = {
   id: string;
   organizationId: string;
   kind: NoteKind;
+  background: string;
   content: string;
   isPinned: boolean;
   isArchived: boolean;
@@ -75,16 +76,18 @@ export async function createNote({
   apiClient,
   content,
   kind,
+  background,
 }: {
   organizationId: string;
   apiClient: ApiClient;
   content: string;
   kind: NoteKind;
+  background?: string;
 }) {
   const { note } = await apiClient<{ note: Note }>({
     method: 'POST',
     path: `/api/organizations/${organizationId}/notes`,
-    body: { content, kind },
+    body: { content, kind, background },
   });
 
   return { note: coerceNote(note) };
@@ -98,6 +101,7 @@ export async function updateNote({
   kind,
   isPinned,
   isArchived,
+  background,
 }: {
   organizationId: string;
   apiClient: ApiClient;
@@ -106,6 +110,7 @@ export async function updateNote({
   kind?: NoteKind;
   isPinned?: boolean;
   isArchived?: boolean;
+  background?: string;
 }) {
   const { note } = await apiClient<{ note: Note }>({
     method: 'PATCH',
@@ -115,6 +120,7 @@ export async function updateNote({
       ...(kind === undefined ? {} : { kind }),
       ...(isPinned === undefined ? {} : { isPinned }),
       ...(isArchived === undefined ? {} : { isArchived }),
+      ...(background === undefined ? {} : { background }),
     },
   });
 

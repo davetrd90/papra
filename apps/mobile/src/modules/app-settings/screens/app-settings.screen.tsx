@@ -1,5 +1,5 @@
 import type { LocalePreference } from '@/modules/i18n/i18n.local-storage';
-import type { ThemeColors } from '@/modules/ui/theme.constants';
+import type { AppThemeId, ThemeColors } from '@/modules/ui/theme.constants';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -17,13 +17,16 @@ import { useLocale } from '@/modules/i18n/hooks/use-locale';
 import { LOCALE_KEYS, locales } from '@/modules/i18n/locales';
 import { Icon } from '@/modules/ui/components/icon';
 import { useAlert } from '@/modules/ui/providers/alert-provider';
+import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
+import { APP_THEME_IDS, colors } from '@/modules/ui/theme.constants';
 
 export function AppSettingsScreen() {
   const router = useRouter();
   const themeColors = useThemeColor();
   const t = useAppTranslations();
   const { localePreference, setLocalePreference } = useLocale();
+  const { themeId, setTheme } = usePapraTheme();
   const { showAlert } = useAlert();
   const [isSaving, setIsSaving] = useState(false);
   const isSaveInProgress = useRef(false);
@@ -121,6 +124,41 @@ export function AppSettingsScreen() {
           })}
         </View>
 
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            {t.appSettings.theme.title}
+          </Text>
+        </View>
+        <Text style={styles.description}>{t.appSettings.theme.description}</Text>
+        <View style={styles.themeOptions} accessibilityRole="radiogroup">
+          {APP_THEME_IDS.map((value) => {
+            const isSelected = themeId === value;
+            const swatch = colors[value];
+
+            return (
+              <TouchableOpacity
+                key={value}
+                style={[styles.themeOption, isSelected && styles.languageOptionSelected]}
+                onPress={() => {
+                  void setTheme(value);
+                }}
+                accessibilityRole="radio"
+                accessibilityLabel={themeLabel(t, value)}
+                accessibilityState={{ checked: isSelected }}
+              >
+                <View
+                  style={[
+                    styles.themeSwatch,
+                    { backgroundColor: swatch.background, borderColor: swatch.primary },
+                  ]}
+                />
+                <Text style={styles.languageLabel}>{themeLabel(t, value)}</Text>
+                {isSelected && <Icon name="check" size={20} color={themeColors.primary} />}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         <View style={styles.about}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
             {t.appSettings.about.title}
@@ -143,6 +181,14 @@ export function AppSettingsScreen() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+function themeLabel(t: ReturnType<typeof useAppTranslations>, themeId: AppThemeId) {
+  if (themeId === 'light') return t.appSettings.theme.light;
+  if (themeId === 'ocean') return t.appSettings.theme.ocean;
+  if (themeId === 'ember') return t.appSettings.theme.ember;
+  if (themeId === 'grove') return t.appSettings.theme.grove;
+  return t.appSettings.theme.dark;
 }
 
 function createStyles({ themeColors }: { themeColors: ThemeColors }) {
@@ -234,6 +280,26 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     },
     languageOptionDisabled: {
       opacity: 0.5,
+    },
+    themeOptions: {
+      gap: 8,
+    },
+    themeOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: themeColors.border,
+      backgroundColor: themeColors.secondaryBackground,
+    },
+    themeSwatch: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 3,
     },
     languageLabel: {
       flex: 1,

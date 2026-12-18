@@ -44,15 +44,17 @@ export async function createNote({
   organizationId,
   content,
   kind,
+  background,
 }: {
   organizationId: string;
   content: string;
   kind: NoteKind;
+  background?: string;
 }) {
   const { note } = await apiClient<{ note: AsDto<Note> }>({
     method: 'POST',
     path: `/api/organizations/${organizationId}/notes`,
-    body: { content, kind },
+    body: { content, kind, background },
   });
 
   return { note: coerceNote(note) };
@@ -65,6 +67,7 @@ export async function updateNote({
   kind,
   isPinned,
   isArchived,
+  background,
 }: {
   organizationId: string;
   noteId: string;
@@ -72,11 +75,12 @@ export async function updateNote({
   kind?: NoteKind;
   isPinned?: boolean;
   isArchived?: boolean;
+  background?: string;
 }) {
   const { note } = await apiClient<{ note: AsDto<Note> }>({
     method: 'PATCH',
     path: `/api/organizations/${organizationId}/notes/${noteId}`,
-    body: { content, kind, isPinned, isArchived },
+    body: { content, kind, isPinned, isArchived, background },
   });
 
   return { note: coerceNote(note) };
