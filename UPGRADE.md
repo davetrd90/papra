@@ -22,6 +22,7 @@ Applied automatically on container start (`start:with-migrations`), after upstre
 | `0029-document-previews`          | `document_previews`                   |
 | `0030-documents-view-preferences` | `documents_view_preferences`          |
 | `0031-folders`                    | `folders`, plus `documents.folder_id` |
+| `0032-notes`                      | `notes`, `note_tags`, `note_attachments` |
 
 ## Folders
 
@@ -38,7 +39,21 @@ PUT    /api/organizations/:organizationId/documents/:documentId/folder
 POST   /api/organizations/:organizationId/documents/batch/folder
 ```
 
-Moving a folder into itself or into a descendant returns `folders.cycle`. The web documents page and the Android app (`Papra Previews` 1.2.0, `versionCode` 2, package `app.papra.android.previews`) can browse, create, rename, move, and delete folders, and can move documents from the grid, the list, and the document page.
+Moving a folder into itself or into a descendant returns `folders.cycle`. The web documents page and the Android app (`Papra Previews` 1.3.0, `versionCode` 3, package `app.papra.android.previews`) can browse, create, rename, move, and delete folders, and can move documents from the grid, the list, and the document page.
+
+## Notes
+
+Migration `0032-notes` adds organization-scoped notes. It does not alter `documents` or `folders`. Quick notes, Markdown, `#tags`, checklists, pinning, archiving, attachments, and search are available on the web Notes page and in the Android Notes tab.
+
+To import an active Blinko 1.8 export (recycled notes are skipped):
+
+```bash
+pnpm --filter @papra/app-server notes:import-blinko -- \
+  --file /path/to/blinko-export.json \
+  --organization-id org_xxx
+```
+
+Details, including `.bko` zip backups and `--attachments-dir`, are in `apps/papra-server/src/modules/notes/blinko-import.md`. The web Notes page also has **Import from Blinko**.
 
 Android file downloads now strip trailing slashes from the server URL. A saved URL such as `https://papra.davetrd.party/` used to build `https://papra.davetrd.party//api/...`, which missed `/api/*` and returned the web app's HTML instead of the PDF. The slash is removed on login, when the URL is read back from storage, and in every URL builder.
 
@@ -48,7 +63,7 @@ Back up `app-data` before upgrading. The first time each old document is shown, 
 
 1. Check out the new upstream tag, for example `@papra/app@26.8.0`, on a new branch in this fork. Do not start from `main` if `main` is ahead of the image you run.
 2. If upstream still does not ship previews, cherry-pick the preview commits from this branch (the `feat(lecture)` and `feat(documents)` commits) and then the Android commits. Resolve conflicts in `documents.usecases.ts`, `documents.routes.ts`, `tasks.definitions.ts`, `server.routes.ts`, and `migrations.registry.ts` by keeping upstream behavior and re-attaching the preview calls.
-3. **Renumber** `0029`, `0030`, and `0031` so they come after the latest upstream migration. Update the file names, the migration `id`s, and `migrations.registry.ts`. If you reuse `0029` after upstream has its own `0029`, startup will fail or skip a real migration. Keep `0031-folders` last among these three, and keep `documents.folder_id` nullable so old documents stay unfiled.
+3. **Renumber** `0029`, `0030`, `0031`, and `0032` so they come after the latest upstream migration. Update the file names, the migration `id`s, and `migrations.registry.ts`. If you reuse `0029` after upstream has its own `0029`, startup will fail or skip a real migration. Keep `0031-folders` before `0032-notes`, and keep `documents.folder_id` nullable so old documents stay unfiled.
 4. Keep `DOCUMENT_PREVIEWS_ENABLED` defaulting to `true`. Do not add a native package. If a future release bumps `sharp`, `@napi-rs/canvas`, or `unpdf`, keep using that release's versions.
 5. Re-apply the Android edits if the mobile app moved: `app.config.ts` (name `Papra Previews`, package `app.papra.android.previews`, `versionCode` higher than the installed build), the folder screens, `documents-list`, `document-preview`, `zoomable-image`, and `document-view.screen.tsx`. Keep the trailing-slash normalization in `config.models.ts` and `documents.services.ts`. The store app stays `app.papra.android`, so this build can be installed beside it. Server URL entry still accepts `https://papra.davetrd.party` and `https://papra.davetrd.party/`.
 6. Build the rootless image from `packages/app/Dockerfile.rootless` (same file upstream uses for `ghcr.io/papra-hq/papra:<version>-rootless`) and tag it `ghcr.io/davetrd90/papra:<version>-previews`.
