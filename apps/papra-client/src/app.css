@@ -8,8 +8,8 @@
   --popover: 0 0% 100%;
   --popover-foreground: 0 0% 3.9%;
 
-  --primary: 16 99% 65%;
-  --primary-foreground: 0 0% 3.9%;
+  --primary: 17 88% 41%;
+  --primary-foreground: 0 0% 100%;
 
   --secondary: 0 0% 96.1%;
   --secondary-foreground: 0 0% 9%;
@@ -26,8 +26,8 @@
   --warning: 31 98% 50%;
   --warning-foreground: 0 0% 0%;
 
-  --border: 0 0% 89.8%;
-  --input: 0 0% 89.8%;
+  --border: 0 0% 78%;
+  --input: 0 0% 78%;
   --ring: 0 0% 3.9%;
 
   --radius: 0.5rem;

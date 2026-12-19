@@ -162,12 +162,8 @@ const styles = StyleSheet.create({
   },
   glow: {
     position: 'absolute',
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    shadowOpacity: 0.9,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
+    width: 56,
+    height: 32,
+    borderRadius: 16,
   },
 });

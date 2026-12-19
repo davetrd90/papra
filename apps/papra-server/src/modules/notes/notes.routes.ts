@@ -10,6 +10,7 @@ import { ensureUserIsInOrganization } from '../organizations/organizations.useca
 import { getFileStreamFromMultipartForm } from '../shared/streams/file-upload';
 import { validateJsonBody, validateParams, validateQuery } from '../shared/validation/validation';
 import { NOTE_ATTACHMENT_MAX_BYTES } from './notes.constants';
+import { attachmentContentHeaders } from './notes-link-preview.models';
 import { syncNoteLinks } from './notes-link-preview.usecases';
 import { createInvalidBlinkoExportError, createNoteNotFoundError } from './notes.errors';
 import { createNotesRepository } from './notes.repository';
@@ -102,7 +103,10 @@ function setupCreateNoteRoute({ app, db }: RouteDefinitionContext) {
         });
       }
 
-      return context.json({ note }, 201);
+      const refreshed = note
+        ? await createNotesRepository({ db }).getNote({ noteId: note.id, organizationId })
+        : { note };
+      return context.json({ note: refreshed.note }, 201);
     },
   );
 }
@@ -284,11 +288,8 @@ function setupGetNoteAttachmentRoute({ app, db, documentsStorageService }: Route
         documentsStorageService,
       });
 
-      const inline = attachment.mimeType.startsWith('audio/') || attachment.mimeType.startsWith('image/');
-
       return context.body(Readable.toWeb(fileStream) as ReadableStream, 200, {
-        'Content-Type': inline ? attachment.mimeType : 'application/octet-stream',
-        'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(attachment.originalName)}`,
+        ...attachmentContentHeaders(attachment.mimeType, attachment.originalName),
         'Content-Length': String(attachment.originalSize),
         'X-Content-Type-Options': 'nosniff',
       });
@@ -453,9 +454,40 @@ function setupNoteLibraryRoutes({ app, db, documentsStorageService }: RouteDefin
             documentId: document.id,
           });
         }
+
+        const { attachments } = await repository.listNoteAttachments({ noteId: source.id, organizationId });
+
+        for (const attachment of attachments) {
+          const { fileStream } = await getOrganizationNoteAttachmentFile({
+            attachmentId: attachment.id,
+            noteId: source.id,
+            organizationId,
+            notesRepository: repository,
+            documentsStorageService,
+          });
+          await addOrganizationNoteAttachment({
+            noteId: note.id,
+            organizationId,
+            fileStream,
+            fileName: attachment.originalName,
+            mimeType: attachment.mimeType,
+            notesRepository: repository,
+            documentsStorageService,
+          });
+        }
+
+        await syncNoteLinks({
+          noteId: note.id,
+          organizationId,
+          content: `${note.title}\n${note.content}`,
+          db,
+        });
       }
 
-      return context.json({ note }, 201);
+      const refreshed = note
+        ? await repository.getNote({ noteId: note.id, organizationId })
+        : { note };
+      return context.json({ note: refreshed.note }, 201);
     },
   );
 }

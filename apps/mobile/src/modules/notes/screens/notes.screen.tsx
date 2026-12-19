@@ -11,10 +11,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { router } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,7 +29,8 @@ import { Image } from 'expo-image';
 import { KEEP_IMAGE_SOURCES } from '@/assets/note-backgrounds';
 import { ZoomableImage } from '@/modules/documents/components/zoomable-image';
 import { fetchOrganizationDocuments } from '@/modules/documents/documents.services';
-import { useApiClient } from '@/modules/api/providers/api.provider';
+import { useApiClient, useAuthClient } from '@/modules/api/providers/api.provider';
+import { configQueryOptions } from '@/modules/config/config.queries';
 import { queryClient } from '@/modules/api/providers/query.provider';
 import { useOrganizations } from '@/modules/organizations/organizations.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
@@ -140,22 +143,28 @@ export function NotesScreen() {
             <Text style={{ color: themeColors.mutedForeground }}>Take a note...</Text>
           </Pressable>
           <Pressable onPress={() => void openBlank(true)}><Text style={{ color: themeColors.foreground, fontWeight: '700' }}>Checklist</Text></Pressable>
-          <Pressable onPress={() => void openBlank(false)}><Text style={{ color: themeColors.foreground, fontWeight: '700' }}>Image</Text></Pressable>
+          <Pressable onPress={() => void DocumentPicker.getDocumentAsync({ type: 'image/*' }).then(async (result) => {
+            const file = result.assets?.[0];
+            if (!file || !currentOrganizationId) return;
+            const { note } = await createNote({ organizationId: currentOrganizationId, apiClient, title: '', content: ' ', kind: 'note' });
+            await uploadNoteAttachment({ organizationId: currentOrganizationId, apiClient, noteId: note.id, file: { uri: file.uri, name: file.name, type: file.mimeType } });
+            setEditing(note);
+          })}><Text style={{ color: themeColors.foreground, fontWeight: '700' }}>Image</Text></Pressable>
         </View>
       ) : null}
       {selected.length > 0 ? (
         <View style={styles.row}>
-          <Pressable onPress={() => void applySelected({ isPinned: true })}><Text style={styles.action}>Pin</Text></Pressable>
-          <Pressable onPress={() => void applySelected({ isArchived: true })}><Text style={styles.action}>Archive</Text></Pressable>
-          <Pressable onPress={() => void applySelected({ trashed: true })}><Text style={styles.action}>Trash</Text></Pressable>
+          <Pressable onPress={() => void applySelected({ isPinned: true })}><Text style={[styles.action, { color: themeColors.foreground }]}>Pin</Text></Pressable>
+          <Pressable onPress={() => void applySelected({ isArchived: true })}><Text style={[styles.action, { color: themeColors.foreground }]}>Archive</Text></Pressable>
+          <Pressable onPress={() => void applySelected({ trashed: true })}><Text style={[styles.action, { color: themeColors.foreground }]}>Trash</Text></Pressable>
         </View>
       ) : null}
       {view === 'trash' && currentOrganizationId ? (
         <Pressable onPress={() => void emptyNoteTrash({ organizationId: currentOrganizationId, apiClient }).then(invalidate)}>
-          <Text style={styles.action}>Empty trash</Text>
+          <Text style={[styles.action, { color: themeColors.foreground }]}>Empty trash</Text>
         </Pressable>
       ) : null}
-      <ScrollView contentContainerStyle={{ paddingBottom: 128, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 140, gap: 12 }}>
         {pinned.length > 0 ? <Text style={[styles.section, { color: themeColors.mutedForeground }]}>Pinned</Text> : null}
         <NoteCards notes={pinned} layout={layout} selected={selected} onOpen={setEditing} onLongPress={(id) => setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])} />
         {pinned.length > 0 ? <Text style={[styles.section, { color: themeColors.mutedForeground }]}>Others</Text> : null}
@@ -210,7 +219,7 @@ function NoteCards({
             {note.background.startsWith('kit-') ? (
               <>
                 <Image source={KEEP_IMAGE_SOURCES[note.background]} style={StyleSheet.absoluteFill} contentFit="cover" />
-                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.42)' }]} />
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.58)' }]} />
               </>
             ) : null}
             {note.isPinned ? <Text style={styles.pin}>📌</Text> : null}
@@ -251,10 +260,14 @@ function NoteEditor({
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY ?? RecordingPresets.LOW_QUALITY!);
   const player = useAudioPlayer();
+  const authClient = useAuthClient();
+  const configQuery = useQuery(configQueryOptions);
   const initial = readChecklist(note.content);
   const [title, setTitle] = useState(note.title);
   const [prose, setProse] = useState(initial.prose);
-  const [items, setItems] = useState<CheckItem[]>(initial.isChecklist ? initial.items : []);
+  const [items, setItems] = useState<(CheckItem & { id: string })[]>(
+    initial.isChecklist ? initial.items.map((item) => ({ ...item, id: `${Math.random()}` })) : [],
+  );
   const [checklist, setChecklist] = useState(initial.isChecklist);
   const [background, setBackground] = useState(note.background);
   const [pinned, setPinned] = useState(note.isPinned);
@@ -266,6 +279,12 @@ function NoteEditor({
   const [docs, setDocs] = useState<{ id: string; name: string }[]>([]);
   const [labels, setLabels] = useState<string[]>([]);
   const [links, setLinks] = useState(note.links ?? []);
+  const [attachments, setAttachments] = useState(note.attachments);
+  const [linkInput, setLinkInput] = useState('');
+  const [labelName, setLabelName] = useState('');
+  const [showChecked, setShowChecked] = useState(false);
+  const saveSeq = useRef(0);
+  const skipSave = useRef(true);
   const content = checklist ? writeChecklist(prose, items) : prose;
   const surface = noteSurface(background);
   const image = background.startsWith('kit-') ? KEEP_IMAGE_SOURCES[background] : undefined;
@@ -273,6 +292,11 @@ function NoteEditor({
   const bar = { color: '#f7f4ec' as const };
 
   const save = async (extra?: { tags?: string[]; background?: string; isPinned?: boolean; isArchived?: boolean; trashed?: boolean }) => {
+    if (!title.trim() && !content.trim() && extra === undefined) {
+      return;
+    }
+
+    const seq = ++saveSeq.current;
     const saved = await updateNote({
       organizationId,
       apiClient,
@@ -282,74 +306,104 @@ function NoteEditor({
       tags,
       ...extra,
     });
-    setLinks(saved.note.links ?? []);
+
+    if (seq === saveSeq.current) {
+      setLinks(saved.note.links ?? []);
+    }
+  };
+
+  useEffect(() => {
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
+
+    const timer = setTimeout(() => void save(), 700);
+    return () => clearTimeout(timer);
+  }, [title, prose, items, checklist]);
+
+  const handleClose = async () => {
+    await save();
+    onClose();
   };
 
   const upload = async (uri: string, name: string, type: string) => {
-    await uploadNoteAttachment({
+    const { attachment } = await uploadNoteAttachment({
       organizationId,
       apiClient,
       noteId: note.id,
       file: { uri, name, type },
     });
+    setAttachments((current) => [...current, attachment]);
   };
 
+  const inkText = { color: ink };
+
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
+    <Modal visible animationType="slide" onRequestClose={() => void handleClose()}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={{ flex: 1, backgroundColor: surface.backgroundColor ?? themeColors.background, paddingTop: insets.top }}>
       {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-      {image ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.42)' }]} pointerEvents="none" /> : null}
+      {image ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.58)' }]} pointerEvents="none" /> : null}
       <View style={[styles.row, { backgroundColor: 'rgba(0,0,0,0.55)', marginHorizontal: 12, borderRadius: 20, paddingHorizontal: 12 }]}>
-        <Pressable onPress={() => { void save(); onClose(); }}><Text style={[styles.action, bar]}>Back</Text></Pressable>
+        <Pressable onPress={() => void handleClose()}><Text style={[styles.action, bar]}>Back</Text></Pressable>
         <Pressable onPress={() => { const next = !pinned; setPinned(next); void save({ isPinned: next }); }}><Text style={[styles.action, bar]}>{pinned ? 'Unpin' : 'Pin'}</Text></Pressable>
-        <Pressable onPress={() => { void save({ isArchived: !note.isArchived }); onClose(); }}><Text style={[styles.action, bar]}>{note.isArchived ? 'Unarchive' : 'Archive'}</Text></Pressable>
+        <Pressable onPress={() => { void save({ isArchived: !note.isArchived }).then(onClose); }}><Text style={[styles.action, bar]}>{note.isArchived ? 'Unarchive' : 'Archive'}</Text></Pressable>
         <Pressable onPress={() => setSheet('menu')}><Text style={[styles.action, bar]}>⋮</Text></Pressable>
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-        <TextInput value={title} onChangeText={setTitle} onEndEditing={() => void save()} placeholder="Title" placeholderTextColor={ink} style={[styles.titleInput, { color: ink }]} />
+        <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={`${ink}b3`} style={[styles.titleInput, { color: ink }]} />
+        <TextInput
+          value={prose}
+          onChangeText={setProse}
+          placeholder="Note"
+          placeholderTextColor={`${ink}b3`}
+          multiline
+          style={{ minHeight: checklist ? 72 : 160, color: ink, fontSize: 16 }}
+        />
         {checklist ? (
           <View style={{ gap: 8 }}>
-            {items.filter((item) => !item.checked).map((item, index) => (
-              <View key={`${index}-${item.text}`} style={styles.row}>
-                <Pressable onPress={() => setItems((current) => current.map((entry) => entry === item ? { ...entry, checked: true } : entry))}><Text>☐</Text></Pressable>
+            {items.filter((item) => !item.checked).map((item) => (
+              <View key={item.id} style={styles.row}>
+                <Pressable onPress={() => setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, checked: true } : entry))}><Text style={inkText}>☐</Text></Pressable>
                 <TextInput
                   value={item.text}
-                  onChangeText={(text) => setItems((current) => current.map((entry) => entry === item ? { ...entry, text } : entry))}
-                  onEndEditing={() => void save()}
+                  onChangeText={(text) => setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, text } : entry))}
                   style={{ flex: 1, color: ink }}
                 />
               </View>
             ))}
-            <Pressable onPress={() => setItems((current) => [...current, { checked: false, text: '' }])}><Text style={styles.action}>+ List item</Text></Pressable>
-            <Text style={{ color: surface.color ?? themeColors.mutedForeground }}>{items.filter((item) => item.checked).length} checked items</Text>
-            <Pressable onPress={() => setItems((current) => current.map((item) => ({ ...item, checked: false })))}><Text style={styles.action}>Uncheck all</Text></Pressable>
-            <Pressable onPress={() => setItems((current) => current.filter((item) => !item.checked))}><Text style={styles.action}>Delete checked</Text></Pressable>
+            <Pressable onPress={() => setItems((current) => [...current, { id: `${Date.now()}`, checked: false, text: '' }])}><Text style={[styles.action, inkText]}>+ List item</Text></Pressable>
+            <Pressable onPress={() => setShowChecked((value) => !value)}><Text style={[styles.action, inkText]}>{items.filter((item) => item.checked).length} checked items</Text></Pressable>
+            {showChecked ? items.filter((item) => item.checked).map((item) => (
+              <View key={item.id} style={styles.row}>
+                <Pressable onPress={() => setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, checked: false } : entry))}><Text style={inkText}>☑</Text></Pressable>
+                <Text style={[inkText, { textDecorationLine: 'line-through' }]}>{item.text}</Text>
+              </View>
+            )) : null}
+            <Pressable onPress={() => { setProse(writeChecklist(prose, items)); setItems([]); setChecklist(false); }}><Text style={[styles.action, inkText]}>Plain text</Text></Pressable>
           </View>
-        ) : (
-          <TextInput
-            value={prose}
-            onChangeText={setProse}
-            onEndEditing={() => void save()}
-            placeholder="Note"
-            placeholderTextColor={themeColors.mutedForeground}
-            multiline
-            style={{ minHeight: 160, color: ink, fontSize: 16 }}
-          />
-        )}
-        {note.attachments.filter((item) => item.mimeType.startsWith('image/')).map((item) => (
-          <Pressable key={item.id} onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, apiClient, onOpen: setPhoto })}>
+        ) : null}
+        {attachments.filter((item) => item.mimeType.startsWith('image/')).map((item) => (
+          <Pressable key={item.id} onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: setPhoto })}>
             <Text style={{ color: ink }}>{item.name}</Text>
           </Pressable>
         ))}
-        {note.attachments.filter((item) => item.mimeType.startsWith('audio/')).map((item) => (
-          <Pressable key={item.id} onPress={() => player.play()}>
-            <Text style={styles.action}>Play {item.name}</Text>
+        {attachments.filter((item) => item.mimeType.startsWith('audio/')).map((item) => (
+          <Pressable key={item.id} onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: ({ uri }) => { player.replace({ uri }); player.play(); } })}>
+            <Text style={[styles.action, inkText]}>Play {item.name}</Text>
+          </Pressable>
+        ))}
+        {attachments.filter((item) => !item.mimeType.startsWith('image/') && !item.mimeType.startsWith('audio/')).map((item) => (
+          <Pressable key={item.id} onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: ({ uri }) => void Linking.openURL(uri) })}>
+            <Text style={[styles.action, inkText]}>{item.name}</Text>
           </Pressable>
         ))}
         {links.map((link) => (
-          <Pressable key={link.id} onPress={() => void Linking.openURL(link.url)}>
+          <Pressable key={link.id} onPress={() => void Linking.openURL(link.url)} style={{ borderWidth: 1, borderColor: `${ink}55`, borderRadius: 12, padding: 8 }}>
             <Text style={{ color: ink, fontWeight: '700' }}>{link.title}</Text>
-            <Text style={{ color: ink }}>{link.siteName}</Text>
+            {link.description ? <Text style={{ color: ink }}>{link.description}</Text> : null}
+            <Text style={{ color: `${ink}b3` }}>{link.siteName}</Text>
           </Pressable>
         ))}
         {note.documents.map((document) => (
@@ -357,10 +411,10 @@ function NoteEditor({
             key={document.id}
             onPress={() => router.push({ pathname: '/(app)/document/view', params: { documentId: document.id, organizationId } })}
           >
-            <Text style={styles.action}>{document.name}</Text>
+            <Text style={[styles.action, inkText]}>{document.name}</Text>
           </Pressable>
         ))}
-        <Text style={{ color: themeColors.mutedForeground, marginTop: 12 }}>Edited {new Date(note.updatedAt).toLocaleString()}</Text>
+        <Text style={{ color: `${ink}b3`, marginTop: 12 }}>Edited {new Date(note.updatedAt).toLocaleString()}</Text>
       </ScrollView>
       <View style={[styles.row, { paddingBottom: insets.bottom + 12, paddingHorizontal: 16, backgroundColor: 'rgba(0,0,0,0.55)', marginHorizontal: 12, marginBottom: 8, borderRadius: 20 }]}>
         <Pressable onPress={() => setSheet('add')}><Text style={[styles.action, bar]}>+</Text></Pressable>
@@ -369,22 +423,22 @@ function NoteEditor({
       </View>
       {sheet === 'menu' ? (
         <View style={styles.sheet}>
-          <Pressable onPress={() => { void save({ trashed: true }); onClose(); }}><Text style={styles.action}>Move to trash</Text></Pressable>
-          {note.deletedAt ? <Pressable onPress={() => { void save({ trashed: false }); onClose(); }}><Text style={styles.action}>Restore</Text></Pressable> : null}
-          <Pressable onPress={() => { void duplicateNote({ organizationId, apiClient, noteId: note.id }); onClose(); }}><Text style={styles.action}>Make a copy</Text></Pressable>
+          <Pressable onPress={() => { void save({ trashed: true }); onClose(); }}><Text style={[styles.action, inkText]}>Move to trash</Text></Pressable>
+          {note.deletedAt ? <Pressable onPress={() => { void save({ trashed: false }); onClose(); }}><Text style={[styles.action, inkText]}>Restore</Text></Pressable> : null}
+          <Pressable onPress={() => { void save(); void duplicateNote({ organizationId, apiClient, noteId: note.id }); onClose(); }}><Text style={[styles.action, inkText]}>Make a copy</Text></Pressable>
         </View>
       ) : null}
       {sheet === 'color' ? (
-        <View style={[styles.row, styles.sheet]}>
+        <ScrollView contentContainerStyle={[styles.row, styles.sheet]}>
           {Object.keys(KEEP_IMAGE_SOURCES).map((id) => (
-            <Pressable key={id} onPress={() => { setBackground(id); void save({ background: id }); setSheet('none'); }}>
+            <Pressable accessibilityLabel={id} key={id} onPress={() => { setBackground(id); void save({ background: id }); setSheet('none'); }} style={{ borderWidth: background === id ? 2 : 0, borderColor: '#fff', borderRadius: 10 }}>
               <Image source={KEEP_IMAGE_SOURCES[id]} style={{ width: 48, height: 48, borderRadius: 8 }} />
             </Pressable>
           ))}
           {NOTE_BACKGROUNDS.map((id) => (
             <Pressable key={id} onPress={() => { setBackground(id); void save({ background: id }); setSheet('none'); }} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: noteSurface(id).backgroundColor ?? themeColors.secondaryBackground, borderWidth: 1 }} />
           ))}
-        </View>
+        </ScrollView>
       ) : null}
       {sheet === 'labels' ? (
         <View style={styles.sheet}>
@@ -394,11 +448,12 @@ function NoteEditor({
               setTags(next);
               void save({ tags: next });
             }}>
-              <Text style={styles.action}>{tags.includes(item) ? '✓ ' : ''}{item}</Text>
+              <Text style={[styles.action, inkText]}>{tags.includes(item) ? '✓ ' : ''}{item}</Text>
             </Pressable>
           ))}
-          <Pressable onPress={() => void createNoteLabel({ organizationId, apiClient, name: 'Label' }).then((result) => setLabels(result.labels))}>
-            <Text style={styles.action}>Create label</Text>
+          <TextInput value={labelName} onChangeText={setLabelName} placeholder="New label" placeholderTextColor={`${ink}b3`} style={[inkText, { borderWidth: 1, borderRadius: 12, padding: 8 }]} />
+          <Pressable onPress={() => { if (!labelName.trim()) return; void createNoteLabel({ organizationId, apiClient, name: labelName.trim() }).then((result) => { setLabels(result.labels); setLabelName(''); }); }}>
+            <Text style={[styles.action, inkText]}>Create label</Text>
           </Pressable>
         </View>
       ) : null}
@@ -407,14 +462,14 @@ function NoteEditor({
           <Pressable onPress={() => void DocumentPicker.getDocumentAsync({ type: 'image/*' }).then(async (result) => {
             const file = result.assets?.[0];
             if (file) await upload(file.uri, file.name, file.mimeType ?? 'image/jpeg');
-          })}><Text style={styles.action}>Photo</Text></Pressable>
+          })}><Text style={[styles.action, inkText]}>Photo</Text></Pressable>
           <Pressable onPress={() => void DocumentPicker.getDocumentAsync({ type: '*/*' }).then(async (result) => {
             const file = result.assets?.[0];
             if (file) await upload(file.uri, file.name, file.mimeType ?? 'application/octet-stream');
-          })}><Text style={styles.action}>PDF or file</Text></Pressable>
-          <TextInput value={docQuery.startsWith('http') ? docQuery : ''} onChangeText={setDocQuery} placeholder="https://..." placeholderTextColor={themeColors.mutedForeground} style={{ color: themeColors.foreground, borderWidth: 1, borderRadius: 12, padding: 8 }} />
-          <Pressable onPress={() => { if (docQuery.startsWith('http')) { setProse((value) => `${value}\n${docQuery}`.trim()); setDocQuery(''); } }}><Text style={styles.action}>Add link</Text></Pressable>
-          <Pressable onPress={() => { setChecklist(true); if (items.length === 0) setItems([{ checked: false, text: '' }]); }}><Text style={styles.action}>Checkboxes</Text></Pressable>
+          })}><Text style={[styles.action, inkText]}>PDF or file</Text></Pressable>
+          <TextInput value={linkInput} onChangeText={setLinkInput} placeholder="https://..." placeholderTextColor={`${ink}b3`} style={{ color: ink, borderWidth: 1, borderRadius: 12, padding: 8 }} />
+          <Pressable onPress={() => { if (linkInput.startsWith('http')) { setProse((value) => `${value}\n${linkInput.trim()}`.trim()); setLinkInput(''); } }}><Text style={[styles.action, inkText]}>Add link</Text></Pressable>
+          <Pressable onPress={() => { if (checklist) { setProse(writeChecklist(prose, items)); setItems([]); setChecklist(false); } else { setChecklist(true); if (items.length === 0) setItems([{ id: `${Date.now()}`, checked: false, text: '' }]); } }}><Text style={[styles.action, inkText]}>{checklist ? 'Plain text' : 'Checkboxes'}</Text></Pressable>
           <Pressable onPress={() => void (async () => {
             if (recording) {
               await recorder.stop();
@@ -427,19 +482,19 @@ function NoteEditor({
             await recorder.prepareToRecordAsync();
             recorder.record();
             setRecording(true);
-          })()}><Text style={styles.action}>{recording ? 'Stop voice memo' : 'Voice memo'}</Text></Pressable>
-          <Pressable onPress={() => setSheet('docs')}><Text style={styles.action}>Attach Keepsake document</Text></Pressable>
+          })()}><Text style={[styles.action, inkText]}>{recording ? 'Stop voice memo' : 'Voice memo'}</Text></Pressable>
+          <Pressable onPress={() => setSheet('docs')}><Text style={[styles.action, inkText]}>Attach Keepsake document</Text></Pressable>
         </View>
       ) : null}
       {sheet === 'docs' ? (
         <View style={styles.sheet}>
           <TextInput value={docQuery} onChangeText={setDocQuery} placeholder="Search documents" placeholderTextColor={themeColors.mutedForeground} style={{ color: themeColors.foreground }} />
           <Pressable onPress={() => void fetchOrganizationDocuments({ organizationId, apiClient, pageIndex: 0, pageSize: 12, searchQuery: docQuery }).then((result) => setDocs(result.documents.map((document) => ({ id: document.id, name: document.name }))))}>
-            <Text style={styles.action}>Search</Text>
+            <Text style={[styles.action, inkText]}>Search</Text>
           </Pressable>
           {docs.map((document) => (
             <Pressable key={document.id} onPress={() => void linkNoteDocument({ organizationId, apiClient, noteId: note.id, documentId: document.id }).then(() => setSheet('none'))}>
-              <Text style={styles.action}>{document.name}</Text>
+              <Text style={[styles.action, inkText]}>{document.name}</Text>
             </Pressable>
           ))}
         </View>
@@ -451,6 +506,7 @@ function NoteEditor({
         </GestureHandlerRootView>
       </Modal>
     </View>
+    </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -459,35 +515,29 @@ async function openNotePhoto({
   organizationId,
   noteId,
   attachment,
-  apiClient,
+  baseUrl,
+  cookie,
   onOpen,
 }: {
   organizationId: string;
   noteId: string;
   attachment: { id: string; name: string };
-  apiClient: ReturnType<typeof useApiClient>;
+  baseUrl: string;
+  cookie: string;
   onOpen: (photo: { uri: string; label: string }) => void;
 }) {
-  const bytes = await apiClient<ArrayBuffer, 'arrayBuffer'>({
-    path: `/api/organizations/${organizationId}/notes/${noteId}/attachments/${attachment.id}`,
-    responseType: 'arrayBuffer',
-  });
-  const uri = `${FileSystem.cacheDirectory ?? ''}${attachment.id}.img`;
-  await FileSystem.writeAsStringAsync(uri, arrayBufferToBase64(bytes), {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  onOpen({ uri, label: attachment.name });
-}
+  const uri = `${FileSystem.cacheDirectory ?? ''}${attachment.id}`;
+  const existing = await FileSystem.getInfoAsync(uri);
 
-function arrayBufferToBase64(buffer: ArrayBuffer) {
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-
-  for (let index = 0; index < bytes.length; index += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  if (!existing.exists) {
+    await FileSystem.downloadAsync(
+      `${baseUrl}/api/organizations/${organizationId}/notes/${noteId}/attachments/${attachment.id}`,
+      uri,
+      { headers: { Cookie: cookie } },
+    );
   }
 
-  return btoa(binary);
+  onOpen({ uri, label: attachment.name });
 }
 
 function LabelRow({ organizationId, onOpen }: { organizationId: string; onOpen: (name: string) => void }) {
@@ -521,5 +571,5 @@ const styles = StyleSheet.create({
   action: { fontWeight: '700', paddingVertical: 6 },
   editor: { ...StyleSheet.absoluteFillObject, zIndex: 20 },
   titleInput: { fontSize: 28, fontWeight: '600', marginBottom: 8 },
-  sheet: { padding: 16, gap: 8 },
+  sheet: { margin: 12, padding: 16, gap: 8, borderWidth: 1, borderRadius: 16, maxHeight: 280, backgroundColor: 'rgba(22,22,22,0.92)' },
 });

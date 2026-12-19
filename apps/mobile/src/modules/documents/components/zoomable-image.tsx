@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDecay, withTiming } from 'react-native-reanimated';
 import {
   clampImagePan,
   clampImageScale,
@@ -62,14 +62,17 @@ export function ZoomableImage({ uri, label }: { uri: string; label: string }) {
     })
     .onUpdate((event) => {
       const nextScale = clampImageScale(savedScale.value * event.scale);
+      const ratio = savedScale.value === 0 ? 1 : nextScale / savedScale.value;
+      const focalX = event.focalX - layoutWidth.value / 2;
+      const focalY = event.focalY - layoutHeight.value / 2;
       scale.value = nextScale;
       translateX.value = clampImagePan({
-        translation: savedTranslateX.value,
+        translation: savedTranslateX.value + (1 - ratio) * focalX,
         size: layoutWidth.value,
         scale: nextScale,
       });
       translateY.value = clampImagePan({
-        translation: savedTranslateY.value,
+        translation: savedTranslateY.value + (1 - ratio) * focalY,
         size: layoutHeight.value,
         scale: nextScale,
       });
@@ -106,9 +109,15 @@ export function ZoomableImage({ uri, label }: { uri: string; label: string }) {
         scale: scale.value,
       });
     })
-    .onEnd(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
+    .onEnd((event) => {
+      if (scale.value <= MIN_IMAGE_SCALE) {
+        return;
+      }
+
+      const limitX = ((scale.value - 1) * layoutWidth.value) / 2;
+      const limitY = ((scale.value - 1) * layoutHeight.value) / 2;
+      translateX.value = withDecay({ velocity: event.velocityX, clamp: [-limitX, limitX] });
+      translateY.value = withDecay({ velocity: event.velocityY, clamp: [-limitY, limitY] });
     });
 
   const doubleTap = Gesture.Tap()

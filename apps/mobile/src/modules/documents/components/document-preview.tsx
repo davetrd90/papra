@@ -124,11 +124,6 @@ export function DocumentPreview({
         </View>
       )}
 
-      {variant !== 'thumb' && isPdfMimeType(document.mimeType) && visual.phase === 'ready' && (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>PDF</Text>
-        </View>
-      )}
     </View>
   );
 }

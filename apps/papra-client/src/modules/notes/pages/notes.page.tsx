@@ -40,7 +40,7 @@ function surfaceStyle(background: string): JSX.CSSProperties {
     return {
       'background-color': '#1c1a16',
       color: '#f7f4ec',
-      'background-image': `linear-gradient(rgba(0,0,0,0.42), rgba(0,0,0,0.42)), url(${image})`,
+      'background-image': `linear-gradient(rgba(0,0,0,0.48), rgba(0,0,0,0.62)), url(${image})`,
       'background-size': 'cover',
       'background-position': 'center',
     };
@@ -102,14 +102,15 @@ export const NotesPage: Component = () => {
     await invalidate();
   };
 
-  const openBlank = async () => {
+  const openBlank = async (content = ' ') => {
     const { note } = await createNote({
       organizationId: params.organizationId,
       title: '',
-      content: ' ',
+      content,
       kind: 'note',
     });
     setEditing(note);
+    return note;
   };
 
   return (
@@ -175,15 +176,14 @@ export const NotesPage: Component = () => {
         />
       </Show>
       <Show when={getView() === 'notes' && !getLabel()}>
-        <button
-          type="button"
-          class="flex items-center gap-3 rounded-2xl border border-foreground/10 bg-card/80 px-4 py-3 text-left"
-          onClick={() => void openBlank()}
-        >
-          <span class="flex-1 text-muted-foreground">Take a note...</span>
-          <span class="text-xs font-semibold">Checklist</span>
-          <span class="text-xs font-semibold">Image</span>
-        </button>
+        <div class="flex items-center gap-3 rounded-2xl border border-foreground/10 bg-card/80 px-4 py-3 text-left">
+          <button type="button" class="flex-1 text-left text-muted-foreground" onClick={() => void openBlank()}>Take a note...</button>
+          <button type="button" class="text-xs font-semibold" onClick={() => void openBlank('- [ ] ')}>Checklist</button>
+          <label class="cursor-pointer text-xs font-semibold">
+            Image
+            <input class="hidden" type="file" accept="image/*" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void openBlank(' ').then((note) => uploadNoteAttachment({ organizationId: params.organizationId, noteId: note.id, file }).then(() => setEditing(note))); }} />
+          </label>
+        </div>
       </Show>
       <Show when={getSelected().length > 0}>
         <div class="flex flex-wrap gap-2">
@@ -194,13 +194,17 @@ export const NotesPage: Component = () => {
         </div>
       </Show>
       <Show when={getView() === 'trash'}>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void emptyNoteTrash({ organizationId: params.organizationId }).then(invalidate)}
-        >
-          Empty trash
-        </Button>
+        <div class="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => void applySelected({ trashed: false })}>Restore</Button>
+          <Button size="sm" variant="outline" onClick={() => void Promise.all(getSelected().map((noteId) => deleteNote({ organizationId: params.organizationId, noteId }))).then(() => { setSelected([]); return invalidate(); })}>Delete forever</Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void emptyNoteTrash({ organizationId: params.organizationId }).then(invalidate)}
+          >
+            Empty trash
+          </Button>
+        </div>
       </Show>
       <Show when={pinned().length > 0}>
         <section>
@@ -262,7 +266,7 @@ const NoteGrid: Component<{
             classList={{ 'ring-2 ring-primary': props.selected.includes(note.id) }}
             style={surfaceStyle(note.background)}
           >
-            <button type="button" class="block w-full text-left" onClick={() => props.onOpen(note)}>
+            <div role="button" tabindex="0" class="block w-full text-left" onClick={() => props.onOpen(note)} onKeyDown={(event) => { if (event.key === 'Enter') props.onOpen(note); }}>
               <Show when={note.isPinned}>
                 <span class="absolute right-3 top-3 text-xs">📌</span>
               </Show>
@@ -282,7 +286,7 @@ const NoteGrid: Component<{
               </Show>
               <div class="mt-2 flex flex-col gap-2">
                 <For each={note.links ?? []}>
-                  {(link) => <LinkCard link={link} />}
+                  {(link) => <LinkCard link={link} onImage={note.background.startsWith('kit-')} />}
                 </For>
               </div>
               <div class="mt-2 flex flex-wrap gap-1">
@@ -301,10 +305,10 @@ const NoteGrid: Component<{
                 </For>
                 <For each={note.tags}>{(tag) => <span class="rounded-full bg-foreground/10 px-2 py-0.5 text-xs">{tag}</span>}</For>
               </div>
-            </button>
+            </div>
             <button
               type="button"
-              class="absolute left-2 top-2 hidden size-5 rounded border border-current text-xs group-hover:block"
+              class="absolute left-2 top-2 size-8 rounded border border-current text-xs"
               classList={{ block: props.selected.includes(note.id) }}
               onClick={() => props.onToggle(note.id)}
             >
@@ -343,30 +347,62 @@ const NoteEditor: Component<{
 
   const content = () => (getChecklist() ? writeChecklist(getProse(), getItems()) : getProse());
 
+  let saveSeq = 0;
+  let opened = false;
+
   const save = async () => {
+    const body = content().trim();
+
+    if (!getTitle().trim() && !body) {
+      return;
+    }
+
+    const seq = ++saveSeq;
     const { note } = await updateNote({
       organizationId: props.organizationId,
       noteId: props.note.id,
       title: getTitle(),
-      content: content().trim() || ' ',
+      content: body || ' ',
       tags: getTags(),
     });
+
+    if (seq !== saveSeq) {
+      return;
+    }
+
     setLinks(note.links ?? []);
     setAttachments(note.attachments);
     setDocuments(note.documents);
   };
 
-  const schedule = () => {
+  const flush = () => {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => void save(), 500);
+    return save();
   };
 
-  onCleanup(() => clearTimeout(saveTimer));
+  const schedule = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void save(), 700);
+  };
+
+  onCleanup(() => void flush());
+
+  if (typeof window !== 'undefined') {
+    const onLeave = () => void flush();
+    window.addEventListener('beforeunload', onLeave);
+    onCleanup(() => window.removeEventListener('beforeunload', onLeave));
+  }
 
   createEffect(() => {
     getTitle();
     getProse();
     getItems();
+
+    if (!opened) {
+      opened = true;
+      return;
+    }
+
     schedule();
   });
 
@@ -376,21 +412,21 @@ const NoteEditor: Component<{
   };
 
   return (
-    <div class="fixed inset-0 z-50 flex flex-col p-4" style={surfaceStyle(getBackground())}>
+    <div class="fixed inset-0 z-50 flex flex-col p-4" style={{ ...surfaceStyle(getBackground()), 'padding-top': 'max(1rem, env(safe-area-inset-top))', 'padding-bottom': 'max(1rem, env(safe-area-inset-bottom))' }}>
       <div class="mx-auto flex w-full max-w-2xl items-center gap-2 rounded-full bg-black/60 px-2 py-1 text-[#f7f4ec]">
-        <Button variant="ghost" onClick={() => { void save(); props.onClose(); }}>Back</Button>
+        <Button class="text-[#f7f4ec] hover:bg-white/15 hover:text-[#f7f4ec]" variant="ghost" onClick={() => { void flush().then(props.onClose); }}>Back</Button>
         <div class="ml-auto flex gap-1">
-          <Button size="sm" variant="ghost" onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, isPinned: !getPinned() }).then(() => setPinned((value) => !value))}>
+          <Button class="text-[#f7f4ec] hover:bg-white/15 hover:text-[#f7f4ec]" size="sm" variant="ghost" onClick={() => void flush().then(() => updateNote({ organizationId: props.organizationId, noteId: props.note.id, isPinned: !getPinned() })).then(() => setPinned((value) => !value))}>
             {getPinned() ? 'Unpin' : 'Pin'}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, isArchived: !props.note.isArchived }).then(props.onClose)}>
+          <Button class="text-[#f7f4ec] hover:bg-white/15 hover:text-[#f7f4ec]" size="sm" variant="ghost" onClick={() => void flush().then(() => updateNote({ organizationId: props.organizationId, noteId: props.note.id, isArchived: !props.note.isArchived })).then(props.onClose)}>
             {props.note.isArchived ? 'Unarchive' : 'Archive'}
           </Button>
           <details class="relative">
-            <summary class="cursor-pointer list-none rounded-full px-3 py-2 text-sm">⋮</summary>
-            <div class="absolute right-0 z-10 flex w-44 flex-col rounded-xl border bg-popover p-1 text-sm">
-              <button type="button" class="px-2 py-1 text-left" onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, trashed: true }).then(props.onClose)}>Move to trash</button>
-              <button type="button" class="px-2 py-1 text-left" onClick={() => void duplicateNote({ organizationId: props.organizationId, noteId: props.note.id }).then(props.onClose)}>Make a copy</button>
+            <summary class="cursor-pointer list-none rounded-full px-3 py-2 text-sm text-[#f7f4ec]">⋮</summary>
+            <div class="absolute right-0 z-10 flex w-44 flex-col rounded-xl border bg-popover p-1 text-sm text-popover-foreground">
+              <button type="button" class="px-2 py-1 text-left" onClick={() => void flush().then(() => updateNote({ organizationId: props.organizationId, noteId: props.note.id, trashed: true })).then(props.onClose)}>Move to trash</button>
+              <button type="button" class="px-2 py-1 text-left" onClick={() => void flush().then(() => duplicateNote({ organizationId: props.organizationId, noteId: props.note.id })).then(props.onClose)}>Make a copy</button>
               <button type="button" class="px-2 py-1 text-left" onClick={() => setSheet('labels')}>Labels</button>
               <button type="button" class="px-2 py-1 text-left" onClick={() => void navigator.clipboard.writeText(`${getTitle()}\n${content()}`)}>Share</button>
             </div>
@@ -399,12 +435,8 @@ const NoteEditor: Component<{
       </div>
         <div class="mx-auto mt-4 flex w-full max-w-2xl flex-1 flex-col gap-3 overflow-auto p-4">
         <input class="bg-transparent text-2xl font-medium outline-none" placeholder="Title" value={getTitle()} onInput={(event) => setTitle(event.currentTarget.value)} />
-        <Show
-          when={getChecklist()}
-          fallback={
-            <textarea class="min-h-40 flex-1 resize-none bg-transparent text-base outline-none" placeholder="Note" value={getProse()} onInput={(event) => setProse(event.currentTarget.value)} />
-          }
-        >
+        <textarea class="min-h-24 resize-none bg-transparent text-base outline-none" placeholder="Note" value={getProse()} onInput={(event) => setProse(event.currentTarget.value)} />
+        <Show when={getChecklist()}>
           <For each={getItems().filter((item) => !item.checked)}>
             {(item) => (
               <label class="flex items-center gap-2">
@@ -415,6 +447,7 @@ const NoteEditor: Component<{
             )}
           </For>
           <button type="button" class="text-left text-sm" onClick={() => setItems((items) => [...items, { checked: false, text: '' }])}>+ List item</button>
+          <button type="button" class="text-left text-sm" onClick={() => { setProse(writeChecklist(getProse(), getItems())); setItems([]); setChecklist(false); }}>Plain text</button>
           <button type="button" class="text-left text-sm opacity-70" onClick={() => setShowChecked((value) => !value)}>
             {getItems().filter((item) => item.checked).length} checked items
           </button>
@@ -436,7 +469,9 @@ const NoteEditor: Component<{
             {(attachment) => (
               <div class="text-sm">
                 <Show when={attachment.mimeType.startsWith('image/')} fallback={
-                  <Show when={attachment.mimeType.startsWith('audio/')} fallback={<span>{attachment.name}</span>}>
+                  <Show when={attachment.mimeType.startsWith('audio/')} fallback={
+                    <a href={noteAttachmentUrl({ organizationId: props.organizationId, noteId: props.note.id, attachmentId: attachment.id })} target="_blank" rel="noreferrer">{attachment.name}</a>
+                  }>
                     <audio controls src={noteAttachmentUrl({ organizationId: props.organizationId, noteId: props.note.id, attachmentId: attachment.id })} />
                   </Show>
                 }>
@@ -446,7 +481,7 @@ const NoteEditor: Component<{
               </div>
             )}
           </For>
-          <For each={getLinks()}>{(link) => <LinkCard link={link} />}</For>
+          <For each={getLinks()}>{(link) => <LinkCard link={link} onImage={getBackground().startsWith('kit-')} />}</For>
           <For each={getDocuments()}>
             {(document) => (
               <A href={`/organizations/${props.organizationId}/documents/${document.id}`}>{document.name}</A>
@@ -456,9 +491,9 @@ const NoteEditor: Component<{
         <p class="text-xs opacity-70">Edited {new Date(props.note.updatedAt).toLocaleString()}</p>
       </div>
       <div class="mx-auto mt-3 flex w-full max-w-2xl items-center gap-2 rounded-full bg-black/60 px-3 py-2 text-[#f7f4ec]">
-        <Button size="sm" variant="outline" onClick={() => setSheet('add')}>+</Button>
-        <Button size="sm" variant="outline" onClick={() => setSheet('color')}>Palette</Button>
-        <Button size="sm" variant="outline" onClick={() => setSheet('labels')}>Label</Button>
+        <Button class="text-[#f7f4ec] hover:bg-white/15 hover:text-[#f7f4ec]" size="sm" variant="ghost" onClick={() => setSheet('add')}>+</Button>
+        <Button class="text-[#f7f4ec] hover:bg-white/15 hover:text-[#f7f4ec]" size="sm" variant="ghost" onClick={() => setSheet('color')}>Palette</Button>
+        <Button class="text-[#f7f4ec] hover:bg-white/15 hover:text-[#f7f4ec]" size="sm" variant="ghost" onClick={() => setSheet('labels')}>Label</Button>
       </div>
       <Show when={getSheet() === 'color'}>
         <div class="mx-auto mt-2 flex max-w-2xl flex-wrap gap-2">
@@ -516,8 +551,9 @@ const NoteEditor: Component<{
             PDF or file
             <input class="hidden" type="file" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void upload(file); }} />
           </label>
-          <Button size="sm" variant="outline" onClick={() => { const url = window.prompt('Link URL'); if (url?.trim()) { setProse((value) => `${value}\n${url.trim()}`.trim()); } }}>Add link</Button>
-          <Button size="sm" variant="outline" onClick={() => setChecklist(true)}>Checkboxes</Button>
+          <input class="rounded-full border bg-transparent px-3 py-1 text-sm" placeholder="https://…" value={getDocQuery()} onInput={(event) => setDocQuery(event.currentTarget.value)} />
+          <Button size="sm" variant="ghost" class="text-[#f7f4ec] hover:bg-white/15" onClick={() => { if (getDocQuery().startsWith('http')) { setProse((value) => `${value}\n${getDocQuery().trim()}`.trim()); setDocQuery(''); } }}>Add link</Button>
+          <Button size="sm" variant="ghost" class="text-[#f7f4ec] hover:bg-white/15" onClick={() => { if (getChecklist()) { setProse(writeChecklist(getProse(), getItems())); setItems([]); setChecklist(false); } else { setChecklist(true); if (getItems().length === 0) setItems([{ checked: false, text: '' }]); } }}>{getChecklist() ? 'Plain text' : 'Checkboxes'}</Button>
           <Button size="sm" variant="outline" onClick={() => void recordVoice(upload, () => { recorder = undefined; })}>Voice memo</Button>
           <Button size="sm" variant="outline" onClick={() => setSheet('documents')}>Attach Keepsake document</Button>
         </div>
@@ -554,10 +590,10 @@ async function recordVoice(upload: (file: File) => Promise<void>, done: () => vo
   setTimeout(() => media.stop(), 15000);
 }
 
-const LinkCard: Component<{ link: NoteLinkPreview }> = (props) => (
-  <a class="block overflow-hidden rounded-xl border border-white/30 bg-black/35 text-[#f7f4ec] no-underline" href={props.link.url} target="_blank" rel="noreferrer">
+const LinkCard: Component<{ link: NoteLinkPreview; onImage?: boolean }> = (props) => (
+  <a class={`block overflow-hidden rounded-xl border no-underline ${props.onImage ? 'border-white/30 bg-black/45 text-[#f7f4ec]' : 'border-current/20 bg-black/10'}`} href={props.link.url} target="_blank" rel="noreferrer">
     <Show when={props.link.imageUrl}>
-      <img class="h-28 w-full object-cover" alt="" src={props.link.imageUrl ?? ''} />
+      <img class="h-28 w-full object-cover" alt="" referrerPolicy="no-referrer" src={props.link.imageUrl ?? ''} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
     </Show>
     <div class="p-2">
       <div class="text-sm font-semibold">{props.link.title}</div>
@@ -566,7 +602,7 @@ const LinkCard: Component<{ link: NoteLinkPreview }> = (props) => (
       </Show>
       <div class="mt-1 flex items-center gap-1 text-xs opacity-80">
         <Show when={props.link.faviconUrl}>
-          <img class="size-3" alt="" src={props.link.faviconUrl ?? ''} />
+          <img class="size-3" alt="" referrerPolicy="no-referrer" src={props.link.faviconUrl ?? ''} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
         </Show>
         {props.link.siteName}
       </div>
@@ -593,7 +629,7 @@ const LabelManager: Component<{
           {(label) => (
             <li class="flex items-center gap-2 text-sm">
               <button type="button" onClick={() => props.onOpen(label)}>{label}</button>
-              <button type="button" onClick={() => { const next = window.prompt('Rename label', label); if (next?.trim()) void props.onRename(label, next.trim()); }}>Rename</button>
+              <input class="w-28 rounded-full border px-2 py-0.5" value={label} onChange={(event) => { const next = event.currentTarget.value.trim(); if (next && next !== label) void props.onRename(label, next); }} />
               <button type="button" onClick={() => void props.onDelete(label)}>Delete</button>
             </li>
           )}

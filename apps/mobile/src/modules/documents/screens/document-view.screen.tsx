@@ -74,6 +74,8 @@ function DocumentViewer({
         enableAnnotationRendering
         fitPolicy={0}
         spacing={10}
+        minScale={1}
+        maxScale={5}
       />
     );
   }

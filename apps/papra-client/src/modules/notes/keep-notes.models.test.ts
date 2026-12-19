@@ -10,6 +10,17 @@ describe('keep notes checklist', () => {
     expect(parsed.items.filter((item) => item.checked)).toHaveLength(1);
   });
 
+  test('turns a checklist back into the same markdown and plain text', () => {
+    const markdown = writeChecklist('Remember the market', [
+      { checked: false, text: 'milk' },
+      { checked: true, text: 'bread' },
+    ]);
+    const parsed = readChecklist(markdown);
+
+    expect(writeChecklist(parsed.prose, parsed.items)).toBe('Remember the market\n- [ ] milk\n- [x] bread');
+    expect(writeChecklist(markdown, [])).toBe(markdown);
+  });
+
   test('writes checklist markdown and reorders items', () => {
     expect(writeChecklist('Remember', [{ checked: false, text: 'milk' }])).toBe('Remember\n- [ ] milk');
     expect(moveItem(

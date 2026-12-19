@@ -107,7 +107,7 @@ export function DocumentsList({
                 <Text style={styles.gridMeta} numberOfLines={1}>
                   {[
                     getDocumentExtension({ name: item.name })?.toUpperCase(),
-                    formatBytes({ bytes: item.originalSize }),
+                    formatBytes({ bytes: item.originalSize, base: 1000 }),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -134,7 +134,7 @@ export function DocumentsList({
                     {item.name}
                   </Text>
                   <View style={styles.documentMeta}>
-                    <Text style={styles.metaText}>{formatBytes({ bytes: item.originalSize })}</Text>
+                    <Text style={styles.metaText}>{formatBytes({ bytes: item.originalSize, base: 1000 })}</Text>
                     <Text style={styles.metaSplitter}>-</Text>
                     <Text style={styles.metaText}>{formatDate(item.createdAt)}</Text>
                     {item.localUri !== undefined && (
@@ -256,11 +256,11 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     gridList: {
       paddingHorizontal: 12,
       paddingTop: 4,
-      paddingBottom: 128,
+      paddingBottom: 140,
       gap: 12,
     },
     listContent: {
-      paddingBottom: 128,
+      paddingBottom: 140,
     },
     gridRow: {
       gap: 12,

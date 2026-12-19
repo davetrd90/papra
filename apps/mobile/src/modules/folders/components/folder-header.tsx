@@ -59,9 +59,9 @@ export function FolderHeader({
           </Text>
         </TouchableOpacity>
         {crumbs.map((crumb) => (
-          <TouchableOpacity key={crumb.id} onPress={() => onSelect(crumb.id)}>
+          <TouchableOpacity key={crumb.id} onPress={() => onSelect(crumb.id)} style={{ minHeight: 40, justifyContent: 'center' }}>
             <Text style={[styles.crumb, location === crumb.id && styles.crumbActive]}>
-              {crumb.name}
+              {' / '}{crumb.name}
             </Text>
           </TouchableOpacity>
         ))}
@@ -150,7 +150,8 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
       borderColor: themeColors.border,
       borderRadius: 999,
       paddingHorizontal: 12,
-      paddingVertical: 8,
+      minHeight: 40,
+      paddingVertical: 10,
     },
     actionText: {
       color: themeColors.foreground,

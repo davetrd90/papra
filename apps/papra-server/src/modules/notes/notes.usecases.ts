@@ -463,17 +463,24 @@ async function storeAttachmentStream({
     streamProcessingPromise,
   ]);
 
-  const { attachment } = await notesRepository.insertAttachment({
-    id: attachmentId,
-    noteId,
-    organizationId,
-    originalName: fileName,
-    originalSize: getByteCount(),
-    originalStorageKey: storageKey,
-    originalSha256Hash: getHash(),
-    mimeType,
-    ...encryptionMetadata,
-  });
+  let attachment: Awaited<ReturnType<NotesRepository['insertAttachment']>>['attachment'];
+
+  try {
+    ({ attachment } = await notesRepository.insertAttachment({
+      id: attachmentId,
+      noteId,
+      organizationId,
+      originalName: fileName,
+      originalSize: getByteCount(),
+      originalStorageKey: storageKey,
+      originalSha256Hash: getHash(),
+      mimeType,
+      ...encryptionMetadata,
+    }));
+  } catch (error) {
+    await documentsStorageService.deleteFile({ storageKey }).catch(() => undefined);
+    throw error;
+  }
 
   return {
     attachment: {

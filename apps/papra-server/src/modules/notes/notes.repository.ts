@@ -547,22 +547,22 @@ async function listLabels({
   organizationId: string;
   db: Database;
 }) {
-  const used = await db
-    .select({ name: noteTagsTable.name })
-    .from(noteTagsTable)
-    .where(eq(noteTagsTable.organizationId, organizationId));
+  const [catalog, used] = await Promise.all([
+    db
+      .select({ name: noteLabelsTable.name })
+      .from(noteLabelsTable)
+      .where(eq(noteLabelsTable.organizationId, organizationId)),
+    db
+      .selectDistinct({ name: noteTagsTable.name })
+      .from(noteTagsTable)
+      .where(eq(noteTagsTable.organizationId, organizationId)),
+  ]);
 
-  for (const row of used) {
-    await ensureLabel({ organizationId, name: row.name, db });
-  }
-
-  const labels = await db
-    .select({ name: noteLabelsTable.name })
-    .from(noteLabelsTable)
-    .where(eq(noteLabelsTable.organizationId, organizationId))
-    .orderBy(noteLabelsTable.name);
-
-  return { labels: [...new Set(labels.map((label) => label.name))] };
+  return {
+    labels: [...new Set([...catalog, ...used].map((label) => label.name))].sort((left, right) =>
+      left.localeCompare(right),
+    ),
+  };
 }
 
 async function ensureLabel({
@@ -597,14 +597,40 @@ async function renameLabel({
   to: string;
   db: Database;
 }) {
-  await db
-    .update(noteTagsTable)
-    .set({ name: to })
-    .where(and(eq(noteTagsTable.organizationId, organizationId), eq(noteTagsTable.name, from)));
-  await db
-    .delete(noteLabelsTable)
-    .where(and(eq(noteLabelsTable.organizationId, organizationId), eq(noteLabelsTable.name, from)));
-  await ensureLabel({ organizationId, name: to, db });
+  await db.run(sql`BEGIN IMMEDIATE`);
+
+  try {
+    const fromRows = await db
+      .select({ id: noteTagsTable.id, noteId: noteTagsTable.noteId })
+      .from(noteTagsTable)
+      .where(and(eq(noteTagsTable.organizationId, organizationId), eq(noteTagsTable.name, from)));
+    const toRows = await db
+      .select({ noteId: noteTagsTable.noteId })
+      .from(noteTagsTable)
+      .where(and(eq(noteTagsTable.organizationId, organizationId), eq(noteTagsTable.name, to)));
+    const already = new Set(toRows.map((row) => row.noteId));
+    const drop = fromRows.filter((row) => already.has(row.noteId)).map((row) => row.id);
+
+    if (drop.length > 0) {
+      await db.delete(noteTagsTable).where(inArray(noteTagsTable.id, drop));
+    }
+
+    await db
+      .update(noteTagsTable)
+      .set({ name: to })
+      .where(and(eq(noteTagsTable.organizationId, organizationId), eq(noteTagsTable.name, from)));
+    await db
+      .delete(noteLabelsTable)
+      .where(and(eq(noteLabelsTable.organizationId, organizationId), eq(noteLabelsTable.name, from)));
+    await db
+      .insert(noteLabelsTable)
+      .values({ organizationId, name: to })
+      .onConflictDoNothing();
+    await db.run(sql`COMMIT`);
+  } catch (error) {
+    await db.run(sql`ROLLBACK`);
+    throw error;
+  }
 }
 
 async function deleteLabel({

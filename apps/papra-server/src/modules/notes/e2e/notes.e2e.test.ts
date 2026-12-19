@@ -241,6 +241,57 @@ describe('notes e2e', () => {
     expect(afterUpdate.notes[0].updatedAt).to.eql('2024-03-05T08:00:00.000Z');
   });
 
+  test('lists labels without writes and renames a label that already exists on a note', async () => {
+    const { request, notesUrl, create, update } = await createTestApp();
+    const first = await create({ title: 'One', content: 'a', tags: ['home', 'work'] });
+    const second = await create({ title: 'Two', content: 'b', tags: ['work'] });
+    const firstNote = ((await first.json()) as { note: { id: string } }).note;
+    const secondNote = ((await second.json()) as { note: { id: string } }).note;
+    await update(firstNote.id, { tags: ['home', 'work'] });
+    await update(secondNote.id, { tags: ['work'] });
+
+    const labels = await request(`${notesUrl}/labels`);
+    expect(labels.status).to.eql(200);
+    expect(((await labels.json()) as { labels: string[] }).labels).to.include.members(['home', 'work']);
+
+    const renamed = await request(`${notesUrl}/labels`, {
+      method: 'PATCH',
+      body: JSON.stringify({ from: 'home', to: 'work' }),
+    });
+    expect(renamed.status).to.eql(200);
+
+    const after = await request(`${notesUrl}/${firstNote.id}`);
+    expect(((await after.json()) as { note: { tags: string[] } }).note.tags.sort()).to.eql(['work']);
+  });
+
+  test('serves an SVG note attachment as a download', async () => {
+    const { request, notesUrl, list } = await createTestApp();
+    const response = await request(`${notesUrl}/import`, {
+      method: 'POST',
+      body: JSON.stringify({
+        notes: [
+          {
+            id: 9,
+            type: 1,
+            content: 'Diagram',
+            attachments: [
+              {
+                name: 'mark.svg',
+                type: 'image/svg+xml',
+                dataBase64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>').toString('base64'),
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    expect(response.status).to.eql(200);
+    const notes = (await (await list()).json()) as { notes: { id: string; attachments: { id: string }[] }[] };
+    const file = await request(`${notesUrl}/${notes.notes[0]?.id}/attachments/${notes.notes[0]?.attachments[0]?.id}`);
+    expect(file.headers.get('content-type')).to.eql('application/octet-stream');
+    expect(file.headers.get('content-disposition')).toContain('attachment');
+  });
+
   test('an outsider cannot read organization notes', async () => {
     const { list } = await createTestApp();
     const response = await list();
