@@ -974,6 +974,7 @@ export const translations: Partial<TranslationsDictionary> = {
 
   'layout.theme.light': '浅色模式',
   'layout.theme.dark': '深色模式',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': '跟随系统',
 
   'layout.theme-switcher.label': '主题切换器',

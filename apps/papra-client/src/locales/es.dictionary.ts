@@ -1054,6 +1054,7 @@ export const translations: Partial<TranslationsDictionary> = {
 
   'layout.theme.light': 'Modo claro',
   'layout.theme.dark': 'Modo oscuro',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Modo del sistema',
 
   'layout.theme-switcher.label': 'Selector de tema',

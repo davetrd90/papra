@@ -1049,6 +1049,7 @@ export const translations: Partial<TranslationsDictionary> = {
 
   'layout.theme.light': 'Licht thema',
   'layout.theme.dark': 'Donker thema',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Systeemstandaard',
 
   'layout.theme-switcher.label': 'Themakiezer',

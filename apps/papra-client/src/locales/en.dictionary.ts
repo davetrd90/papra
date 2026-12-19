@@ -1176,6 +1176,7 @@ export const translations = {
   'layout.theme.ocean': 'Ocean',
   'layout.theme.ember': 'Ember',
   'layout.theme.grove': 'Grove',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'System mode',
 
   'layout.theme-switcher.label': 'Theme switcher',

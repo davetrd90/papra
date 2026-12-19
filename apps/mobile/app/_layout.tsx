@@ -9,6 +9,7 @@ import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { AppProviders } from '@/modules/app/providers/app-providers';
 import { ShareIntentHandler } from '@/modules/documents/components/share-intent-handler';
 
+import { ReflectBackdrop } from '@/modules/ui/components/reflect-backdrop';
 import { PapraThemeProvider, usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import 'react-native-reanimated';
 import { LocaleProvider } from '@/modules/i18n/hooks/use-locale';
@@ -37,7 +38,8 @@ function LocalizedLayout() {
   return (
     <ShareIntentProvider>
       <AppProviders>
-        <GestureHandlerRootView style={{ flex: 1 }}>
+        <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+          {theme.themeId === 'reflect' ? <ReflectBackdrop /> : null}
           <ThemeProvider
             value={{
               ...(theme.isDark ? DarkTheme : DefaultTheme),

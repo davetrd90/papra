@@ -1,5 +1,6 @@
 import type { FolderLocation } from '@/modules/folders/folders.models';
 import type { ThemeColors } from '@/modules/ui/theme.constants';
+import { reflectHeading } from '@/modules/ui/theme.constants';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -20,6 +21,7 @@ import { OrganizationPickerButton } from '@/modules/organizations/components/org
 import { OrganizationPickerDrawer } from '@/modules/organizations/components/organization-picker-drawer';
 import { useOrganizations } from '@/modules/organizations/organizations.provider';
 import { Icon } from '@/modules/ui/components/icon';
+import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
 import { FolderHeader } from '@/modules/folders/components/folder-header';
 import { FolderNameDialog } from '@/modules/folders/components/folder-name-dialog';
@@ -38,6 +40,7 @@ import { syncUnsyncedDocuments } from '../documents.sync.services';
 export function DocumentsListScreen() {
   const t = useAppTranslations();
   const themeColors = useThemeColor();
+  const { themeId } = usePapraTheme();
   const apiClient = useApiClient();
   const { currentOrganizationId, isLoading: isLoadingOrganizations } = useOrganizations();
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
@@ -195,7 +198,7 @@ export function DocumentsListScreen() {
         </View>
 
         <View style={styles.titleRow}>
-          <Text style={styles.title}>{t.documents.title}</Text>
+          <Text style={[styles.title, themeId === 'reflect' && reflectHeading]}>{t.documents.title}</Text>
           <View style={styles.viewToggle}>
             <TouchableOpacity
               style={[styles.viewToggleButton, view === 'grid' && styles.viewToggleButtonActive]}

@@ -19,7 +19,7 @@ import { Icon } from '@/modules/ui/components/icon';
 import { useAlert } from '@/modules/ui/providers/alert-provider';
 import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
-import { APP_THEME_IDS, colors } from '@/modules/ui/theme.constants';
+import { APP_THEME_IDS, colors, reflectHeading } from '@/modules/ui/theme.constants';
 
 export function AppSettingsScreen() {
   const router = useRouter();
@@ -72,7 +72,7 @@ export function AppSettingsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, themeId === 'reflect' && reflectHeading]} accessibilityRole="header">
           {t.appSettings.title}
         </Text>
         <TouchableOpacity
@@ -149,7 +149,10 @@ export function AppSettingsScreen() {
                 <View
                   style={[
                     styles.themeSwatch,
-                    { backgroundColor: swatch.background, borderColor: swatch.primary },
+                    {
+                      backgroundColor: value === 'reflect' ? '#9eb8c6' : swatch.background,
+                      borderColor: swatch.primary,
+                    },
                   ]}
                 />
                 <Text style={styles.languageLabel}>{themeLabel(t, value)}</Text>
@@ -188,6 +191,7 @@ function themeLabel(t: ReturnType<typeof useAppTranslations>, themeId: AppThemeI
   if (themeId === 'ocean') return t.appSettings.theme.ocean;
   if (themeId === 'ember') return t.appSettings.theme.ember;
   if (themeId === 'grove') return t.appSettings.theme.grove;
+  if (themeId === 'reflect') return t.appSettings.theme.reflect;
   return t.appSettings.theme.dark;
 }
 

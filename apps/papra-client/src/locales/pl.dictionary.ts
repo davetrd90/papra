@@ -1038,6 +1038,7 @@ export const translations: Partial<TranslationsDictionary> = {
 
   'layout.theme.light': 'Tryb jasny',
   'layout.theme.dark': 'Tryb ciemny',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Tryb systemowy',
 
   'layout.theme-switcher.label': 'Przełącznik motywu',

@@ -8,6 +8,7 @@ export function isValidThemePreference(value: unknown): value is ThemePreference
     value === THEME_PREFERENCES.OCEAN ||
     value === THEME_PREFERENCES.EMBER ||
     value === THEME_PREFERENCES.GROVE ||
+    value === THEME_PREFERENCES.REFLECT ||
     value === THEME_PREFERENCES.SYSTEM
   );
 }
@@ -29,7 +30,10 @@ export function getThemeFromPreference({
     return systemTheme;
   }
 
-  if (themePreference === THEME_PREFERENCES.LIGHT) {
+  if (
+    themePreference === THEME_PREFERENCES.LIGHT ||
+    themePreference === THEME_PREFERENCES.REFLECT
+  ) {
     return 'light';
   }
 

@@ -1113,6 +1113,7 @@ export const translations: Partial<TranslationsDictionary> = {
 
   'layout.theme.light': 'Heller Modus',
   'layout.theme.dark': 'Dunkler Modus',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Systemmodus',
 
   'layout.theme-switcher.label': 'Design wechseln',

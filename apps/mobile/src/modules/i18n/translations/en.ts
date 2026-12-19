@@ -240,6 +240,7 @@ export const en = {
       ocean: 'Ocean',
       ember: 'Ember',
       grove: 'Grove',
+      reflect: 'Reflect',
     },
     errors: {
       saveFailed: {

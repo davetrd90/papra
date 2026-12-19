@@ -19,7 +19,8 @@ const TAB_ICONS: Record<string, IconName> = {
 
 export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const themeColors = useThemeColor();
-  const { isDark } = usePapraTheme();
+  const { isDark, themeId } = usePapraTheme();
+  const reflect = themeId === 'reflect';
   const insets = useSafeAreaInsets();
   const [isImportOpen, setIsImportOpen] = useState(false);
 
@@ -34,14 +35,18 @@ export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabB
         style={[
           styles.shell,
           {
-            borderColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.75)',
+            borderColor: reflect
+              ? 'rgba(255,255,255,0.82)'
+              : isDark
+                ? 'rgba(255,255,255,0.22)'
+                : 'rgba(255,255,255,0.75)',
             shadowColor: themeColors.primary,
           },
         ]}
       >
         <BlurView
-          intensity={isDark ? 70 : 80}
-          tint={isDark ? 'dark' : 'light'}
+          intensity={reflect ? 90 : isDark ? 70 : 80}
+          tint={isDark && !reflect ? 'dark' : 'light'}
           experimentalBlurMethod="dimezisBlurView"
           blurReductionFactor={2}
           style={StyleSheet.absoluteFill}
@@ -51,7 +56,11 @@ export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabB
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: isDark ? 'rgba(12,12,12,0.28)' : 'rgba(255,255,255,0.34)',
+              backgroundColor: reflect
+                ? 'rgba(247,244,236,0.58)'
+                : isDark
+                  ? 'rgba(12,12,12,0.28)'
+                  : 'rgba(255,255,255,0.34)',
             },
           ]}
         />

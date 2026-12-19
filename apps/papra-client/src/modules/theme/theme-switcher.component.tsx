@@ -31,6 +31,9 @@ export const ThemeSwitcher: Component = () => {
       <DropdownMenuRadioItem value="grove" disabled={getThemePreference() === 'grove'}>
         {t('layout.theme.grove')}
       </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="reflect" disabled={getThemePreference() === 'reflect'}>
+        {t('layout.theme.reflect')}
+      </DropdownMenuRadioItem>
       <DropdownMenuRadioItem value="system" disabled={getThemePreference() === 'system'}>
         {t('layout.theme.system')}
       </DropdownMenuRadioItem>

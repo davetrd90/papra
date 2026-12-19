@@ -1,5 +1,7 @@
 import type { TextProps } from 'react-native';
 import { StyleSheet, Text } from 'react-native';
+import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
+import { reflectHeading } from '@/modules/ui/theme.constants';
 
 export type ThemedTextProps = TextProps & {
   type?: 'default' | 'title' | 'defaultSemiBold' | 'subtitle' | 'link';
@@ -32,6 +34,9 @@ const styles = StyleSheet.create({
 });
 
 export function ThemedText({ style, type = 'default', ...rest }: ThemedTextProps) {
+  const { themeId } = usePapraTheme();
+  const serif = themeId === 'reflect' && (type === 'title' || type === 'subtitle');
+
   return (
     <Text
       style={[
@@ -40,6 +45,7 @@ export function ThemedText({ style, type = 'default', ...rest }: ThemedTextProps
         type === 'defaultSemiBold' ? styles.defaultSemiBold : undefined,
         type === 'subtitle' ? styles.subtitle : undefined,
         type === 'link' ? styles.link : undefined,
+        serif ? reflectHeading : undefined,
         style,
       ]}
       {...rest}

@@ -1076,6 +1076,7 @@ export const translations = {
 
   'layout.theme.light': 'Világos mód',
   'layout.theme.dark': 'Sötét mód',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Rendszer mód',
 
   'layout.theme-switcher.label': 'Témaváltó',

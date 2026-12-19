@@ -2,6 +2,7 @@ import type { NoteBackgroundId } from '../note-backgrounds';
 import type { NoteFilter, NoteKind } from '../notes.services';
 import { NOTE_BACKGROUNDS, noteSurface } from '../note-backgrounds';
 import type { ThemeColors } from '@/modules/ui/theme.constants';
+import { reflectHeading } from '@/modules/ui/theme.constants';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
@@ -21,6 +22,7 @@ import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { useOrganizations } from '@/modules/organizations/organizations.provider';
 import { Icon } from '@/modules/ui/components/icon';
 import { useAlert } from '@/modules/ui/providers/alert-provider';
+import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
 import {
   createNote,
@@ -35,6 +37,7 @@ const FILTERS: NoteFilter[] = ['all', 'blinko', 'note', 'todo', 'archived'];
 export function NotesScreen() {
   const t = useAppTranslations();
   const themeColors = useThemeColor();
+  const { themeId } = usePapraTheme();
   const insets = useSafeAreaInsets();
   const apiClient = useApiClient();
   const { showAlert } = useAlert();
@@ -186,7 +189,7 @@ export function NotesScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
-        <Text style={styles.title}>{t.notes.title}</Text>
+        <Text style={[styles.title, themeId === 'reflect' && reflectHeading]}>{t.notes.title}</Text>
         <Pressable onPress={() => void importExport()} hitSlop={8}>
           <Icon name="download" size={22} color={themeColors.primary} />
         </Pressable>
@@ -584,7 +587,7 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     composer: {
       borderRadius: 24,
       borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.16)',
+      borderColor: themeColors.border,
       backgroundColor: themeColors.secondaryBackground,
       padding: 12,
       gap: 8,
@@ -616,7 +619,7 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     card: {
       borderRadius: 22,
       borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.12)',
+      borderColor: themeColors.border,
       backgroundColor: themeColors.secondaryBackground,
       padding: 14,
       gap: 8,

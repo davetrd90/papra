@@ -14,6 +14,7 @@ describe('theme models', () => {
       expect(isValidThemePreference('ocean')).toBe(true);
       expect(isValidThemePreference('ember')).toBe(true);
       expect(isValidThemePreference('grove')).toBe(true);
+      expect(isValidThemePreference('reflect')).toBe(true);
 
       expect(isValidThemePreference('invalid')).toBe(false);
       expect(isValidThemePreference(123)).toBe(false);
@@ -47,7 +48,11 @@ describe('theme models', () => {
       expect(getThemeFromPreference({ themePreference: 'ocean', systemTheme: 'light' })).toBe(
         'dark',
       );
+      expect(getThemeFromPreference({ themePreference: 'reflect', systemTheme: 'dark' })).toBe(
+        'light',
+      );
       expect(getPaletteFromPreference('ocean')).toBe('ocean');
+      expect(getPaletteFromPreference('reflect')).toBe('reflect');
       expect(getPaletteFromPreference('dark')).toBe(null);
       expect(getPaletteFromPreference('light')).toBe(null);
     });

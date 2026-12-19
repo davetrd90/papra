@@ -126,6 +126,124 @@
   --ring: 146 62% 72%;
 }
 
+/* Reflect: pale reading glass over an original misty sky and olive grass.
+   Ink #243028 on #f7f4ec is 12.5:1. Muted #3e4a3c on that paper is 8.5:1.
+   Cream #f7f3e8 on sage #566042 is 6.0:1. */
+[data-papra-palette='reflect'] {
+  --background: 60 33% 95%;
+  --foreground: 140 14% 15%;
+  --card: 48 45% 97%;
+  --card-foreground: 140 14% 15%;
+  --popover: 48 45% 97%;
+  --popover-foreground: 140 14% 15%;
+  --primary: 86 22% 30%;
+  --primary-foreground: 42 42% 94%;
+  --secondary: 72 22% 90%;
+  --secondary-foreground: 140 14% 15%;
+  --muted: 72 18% 90%;
+  --muted-foreground: 120 10% 27%;
+  --accent: 78 18% 86%;
+  --accent-foreground: 140 14% 15%;
+  --border: 80 12% 74%;
+  --input: 80 12% 74%;
+  --ring: 86 22% 30%;
+  --radius: 1.4rem;
+}
+
+[data-papra-palette='reflect'] body {
+  color: #243028;
+  background:
+    radial-gradient(980px 520px at 18% -8%, rgba(214, 230, 236, 0.95), transparent 58%),
+    radial-gradient(820px 460px at 78% 0%, rgba(158, 188, 204, 0.9), transparent 62%),
+    radial-gradient(1100px 420px at 50% 46%, rgba(226, 228, 210, 0.72), transparent 70%),
+    radial-gradient(900px 520px at 12% 108%, rgba(154, 160, 86, 0.92), transparent 62%),
+    radial-gradient(1100px 560px at 88% 112%, rgba(92, 104, 54, 0.9), transparent 64%),
+    linear-gradient(180deg, #9eb8c6 0%, #c9d5cc 34%, #e4e2d2 52%, #a3a86e 76%, #6e7848 100%);
+  background-attachment: fixed;
+}
+
+[data-papra-palette='reflect'] .papra-app-shell {
+  background: transparent;
+}
+
+[data-papra-palette='reflect'] .papra-app-shell > .flex-1 {
+  margin: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 32px;
+  background: rgba(247, 244, 236, 0.66);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 18px 50px rgba(60, 72, 40, 0.12);
+  backdrop-filter: blur(22px);
+}
+
+@media (min-width: 1024px) {
+  [data-papra-palette='reflect'] .papra-app-shell > .flex-1 {
+    margin-left: 0;
+  }
+}
+
+[data-papra-palette='reflect'] .papra-glass-nav {
+  --foreground: 42 42% 94%;
+  --muted-foreground: 42 42% 94%;
+  --card-foreground: 42 42% 94%;
+  --primary: 70 28% 82%;
+  --primary-foreground: 140 14% 14%;
+  color: #f7f3e8;
+  background: rgba(86, 96, 66, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  border-radius: 32px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 18px 50px rgba(40, 48, 24, 0.18);
+}
+
+[data-papra-palette='reflect'] .papra-glass-nav :is([class*='text-muted-foreground'], [class*='text-foreground'], [class*='text-primary']) {
+  color: #f7f3e8 !important;
+  opacity: 1 !important;
+}
+
+[data-papra-palette='reflect'] .papra-glass-nav .opacity-50 {
+  opacity: 1 !important;
+}
+
+[data-papra-palette='reflect'] :is(h1, h2, h3) {
+  font-family: 'Noto Serif', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.025em;
+}
+
+[data-papra-palette='reflect'] h1 {
+  font-size: 2.35rem;
+  line-height: 1.15;
+}
+
+[data-papra-palette='reflect'] button {
+  border-radius: 999px;
+}
+
+[data-papra-palette='reflect'] :is(.rounded-xl, .rounded-lg, .rounded-3xl) {
+  border-radius: 1.75rem;
+}
+
+[data-papra-palette='reflect'] :is(.bg-card, [class*='bg-card']) {
+  background-color: rgba(255, 252, 246, 0.82);
+  backdrop-filter: blur(16px);
+}
+
+[data-papra-palette='reflect'] :is(input, textarea) {
+  background-color: rgba(255, 252, 246, 0.86);
+  border-color: rgba(86, 96, 66, 0.28);
+}
+
+[data-papra-palette='reflect'] input {
+  border-radius: 999px;
+}
+
+[data-papra-palette='reflect'] textarea {
+  border-radius: 1.25rem;
+}
+
 .papra-app-shell {
   background:
     radial-gradient(900px circle at 0% 0%, hsl(var(--primary) / 0.14), transparent 42%),

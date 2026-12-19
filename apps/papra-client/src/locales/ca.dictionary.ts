@@ -1091,6 +1091,7 @@ export const translations = {
 
   'layout.theme.light': 'Mode clar',
   'layout.theme.dark': 'Mode fosc',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Mode del sistema',
 
   'layout.theme-switcher.label': 'Selector de temes',

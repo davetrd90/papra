@@ -1,4 +1,5 @@
 import type { ThemeColors } from '@/modules/ui/theme.constants';
+import { reflectHeading } from '@/modules/ui/theme.constants';
 import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,11 +7,13 @@ import { useAuthClient } from '@/modules/api/providers/api.provider';
 import { useAppTranslations } from '@/modules/i18n/hooks/use-app-translations';
 import { Icon } from '@/modules/ui/components/icon';
 import { useAlert } from '@/modules/ui/providers/alert-provider';
+import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const themeColors = useThemeColor();
+  const { themeId } = usePapraTheme();
   const authClient = useAuthClient();
   const session = authClient.useSession();
   const { showAlert } = useAlert();
@@ -39,7 +42,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>{t.settings.title}</Text>
+        <Text style={[styles.title, themeId === 'reflect' && reflectHeading]}>{t.settings.title}</Text>
       </View>
 
       <ScrollView>

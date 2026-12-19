@@ -175,6 +175,11 @@ export const CommandPaletteProvider: ParentComponent = (props) => {
           action: () => setThemePreference('grove'),
         },
         {
+          label: t('layout.theme.reflect'),
+          icon: 'i-tabler-mountain',
+          action: () => setThemePreference('reflect'),
+        },
+        {
           label: t('layout.theme.system'),
           icon: 'i-tabler-device-laptop',
           action: () => setThemePreference('system'),

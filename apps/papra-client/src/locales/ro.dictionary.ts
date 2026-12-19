@@ -1058,6 +1058,7 @@ export const translations: Partial<TranslationsDictionary> = {
 
   'layout.theme.light': 'Mod luminos',
   'layout.theme.dark': 'Mod intunecat',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Modul sistemului',
 
   'layout.theme-switcher.label': 'Selector de temă',

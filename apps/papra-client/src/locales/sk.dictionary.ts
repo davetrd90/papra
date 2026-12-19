@@ -1063,6 +1063,7 @@ export const translations = {
 
   'layout.theme.light': 'Svetlý režim',
   'layout.theme.dark': 'Tmavý režim',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Podľa systému',
 
   'layout.theme-switcher.label': 'Prepínač témy',

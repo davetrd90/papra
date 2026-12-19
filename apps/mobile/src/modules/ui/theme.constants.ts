@@ -72,7 +72,20 @@ const groveColors: ThemeColors = {
   destructiveBackground: '#2a1618',
 };
 
-export const APP_THEME_IDS = ['dark', 'light', 'ocean', 'ember', 'grove'] as const;
+const reflectColors: ThemeColors = {
+  foreground: '#243028',
+  background: 'rgba(247, 244, 236, 0.74)',
+  primary: '#566042',
+  primaryForeground: '#f7f3e8',
+  muted: 'rgba(255, 252, 246, 0.7)',
+  mutedForeground: '#3e4a3c',
+  border: 'rgba(255, 255, 255, 0.72)',
+  secondaryBackground: 'rgba(255, 252, 246, 0.82)',
+  destructive: '#9c3b32',
+  destructiveBackground: '#f8e4e0',
+};
+
+export const APP_THEME_IDS = ['dark', 'light', 'ocean', 'ember', 'grove', 'reflect'] as const;
 export type AppThemeId = (typeof APP_THEME_IDS)[number];
 export const DEFAULT_APP_THEME: AppThemeId = 'dark';
 
@@ -82,11 +95,19 @@ export const colors: Record<AppThemeId, ThemeColors> = {
   ocean: oceanColors,
   ember: emberColors,
   grove: groveColors,
+  reflect: reflectColors,
 };
 
 export function isDarkAppTheme(themeId: AppThemeId) {
-  return themeId !== 'light';
+  return themeId !== 'light' && themeId !== 'reflect';
 }
+
+export const reflectHeading = {
+  fontFamily: 'serif',
+  fontWeight: '500' as const,
+  letterSpacing: -0.4,
+  fontSize: 34,
+};
 
 export const Fonts = Platform.select({
   ios: {

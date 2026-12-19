@@ -247,6 +247,7 @@ export const de = {
       ocean: 'Ozean',
       ember: 'Glut',
       grove: 'Hain',
+      reflect: 'Reflect',
     },
     errors: {
       saveFailed: {

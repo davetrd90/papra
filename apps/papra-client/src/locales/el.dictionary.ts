@@ -1052,6 +1052,7 @@ export const translations: Partial<TranslationsDictionary> = {
 
   'layout.theme.light': 'Φωτεινό θέμα',
   'layout.theme.dark': 'Σκούρο θέμα',
+  'layout.theme.reflect': 'Reflect',
   'layout.theme.system': 'Θέμα συστήματος',
 
   'layout.theme-switcher.label': 'Επιλογέας θέματος',

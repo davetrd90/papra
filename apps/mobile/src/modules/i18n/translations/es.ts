@@ -244,6 +244,7 @@ export const es = {
       ocean: 'Océano',
       ember: 'Brasa',
       grove: 'Bosque',
+      reflect: 'Reflect',
     },
     errors: {
       saveFailed: {
