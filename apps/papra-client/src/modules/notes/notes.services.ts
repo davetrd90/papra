@@ -2,8 +2,6 @@ import type { AsDto } from '../shared/http/http-client.types';
 import type {
   BlinkoImportSummary,
   Note,
-  NoteAiAction,
-  NoteAiStatus,
   NoteAttachment,
   NoteDocumentLink,
   NoteFilter,
@@ -16,6 +14,8 @@ function coerceNote(note: AsDto<Note>): Note {
   return {
     ...coerceDates(note),
     attachments: note.attachments.map((attachment) => coerceDates(attachment)),
+    title: note.title ?? '',
+    deletedAt: note.deletedAt ? new Date(note.deletedAt) : null,
     documents: (note.documents ?? []).map((document) => coerceDates(document)),
   };
 }
@@ -46,19 +46,23 @@ export async function fetchNotes({
 
 export async function createNote({
   organizationId,
+  title,
   content,
+  tags,
   kind,
   background,
 }: {
   organizationId: string;
+  title?: string;
   content: string;
+  tags?: string[];
   kind: NoteKind;
   background?: string;
 }) {
   const { note } = await apiClient<{ note: AsDto<Note> }>({
     method: 'POST',
     path: `/api/organizations/${organizationId}/notes`,
-    body: { content, kind, background },
+    body: { title, content, tags, kind, background },
   });
 
   return { note: coerceNote(note) };
@@ -67,24 +71,30 @@ export async function createNote({
 export async function updateNote({
   organizationId,
   noteId,
+  title,
   content,
+  tags,
   kind,
   isPinned,
   isArchived,
+  trashed,
   background,
 }: {
   organizationId: string;
   noteId: string;
+  title?: string;
   content?: string;
+  tags?: string[];
   kind?: NoteKind;
   isPinned?: boolean;
   isArchived?: boolean;
+  trashed?: boolean;
   background?: string;
 }) {
   const { note } = await apiClient<{ note: AsDto<Note> }>({
     method: 'PATCH',
     path: `/api/organizations/${organizationId}/notes/${noteId}`,
-    body: { content, kind, isPinned, isArchived, background },
+    body: { title, content, tags, kind, isPinned, isArchived, trashed, background },
   });
 
   return { note: coerceNote(note) };
@@ -182,63 +192,60 @@ export async function importBlinkoNotes({
   return { summary };
 }
 
-export async function fetchNoteAiStatus({ organizationId }: { organizationId: string }) {
-  return apiClient<NoteAiStatus>({
+export async function fetchNoteLabels({ organizationId }: { organizationId: string }) {
+  const { labels } = await apiClient<{ labels: string[] }>({
     method: 'GET',
-    path: `/api/organizations/${organizationId}/notes/ai/status`,
+    path: `/api/organizations/${organizationId}/notes/labels`,
+  });
+  return { labels };
+}
+
+export async function createNoteLabel({ organizationId, name }: { organizationId: string; name: string }) {
+  const { labels } = await apiClient<{ labels: string[] }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/labels`,
+    body: { name },
+  });
+  return { labels };
+}
+
+export async function renameNoteLabel({
+  organizationId,
+  from,
+  to,
+}: {
+  organizationId: string;
+  from: string;
+  to: string;
+}) {
+  const { labels } = await apiClient<{ labels: string[] }>({
+    method: 'PATCH',
+    path: `/api/organizations/${organizationId}/notes/labels`,
+    body: { from, to },
+  });
+  return { labels };
+}
+
+export async function deleteNoteLabel({ organizationId, name }: { organizationId: string; name: string }) {
+  await apiClient({
+    method: 'DELETE',
+    path: `/api/organizations/${organizationId}/notes/labels`,
+    body: { name },
   });
 }
 
-export async function assistNote({
-  organizationId,
-  action,
-  text,
-  prompt,
-}: {
-  organizationId: string;
-  action: NoteAiAction;
-  text: string;
-  prompt?: string;
-}) {
-  return apiClient<{ available: boolean; suggestion: string | null }>({
+export async function duplicateNote({ organizationId, noteId }: { organizationId: string; noteId: string }) {
+  const { note } = await apiClient<{ note: AsDto<Note> }>({
     method: 'POST',
-    path: `/api/organizations/${organizationId}/notes/ai`,
-    body: { action, text, prompt },
+    path: `/api/organizations/${organizationId}/notes/${noteId}/duplicate`,
   });
+  return { note: coerceNote(note) };
 }
 
-export async function transcribeNoteAudio({
-  organizationId,
-  file,
-}: {
-  organizationId: string;
-  file: File;
-}) {
-  const body = new FormData();
-  body.append('file', file, file.name);
-
-  return apiClient<{ available: boolean; text: string | null; language: string | null }>({
+export async function emptyNoteTrash({ organizationId }: { organizationId: string }) {
+  return apiClient<{ deleted: number }>({
     method: 'POST',
-    path: `/api/organizations/${organizationId}/notes/transcribe`,
-    body,
-  });
-}
-
-export async function findNoteDocuments({
-  organizationId,
-  query,
-}: {
-  organizationId: string;
-  query: string;
-}) {
-  return apiClient<{
-    available: boolean;
-    usedAi: boolean;
-    documents: NoteDocumentLink[];
-  }>({
-    method: 'POST',
-    path: `/api/organizations/${organizationId}/notes/ai/documents`,
-    body: { query },
+    path: `/api/organizations/${organizationId}/notes/trash/empty`,
   });
 }
 

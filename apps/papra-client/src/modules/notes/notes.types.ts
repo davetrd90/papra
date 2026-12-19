@@ -1,5 +1,5 @@
 export type NoteKind = 'blinko' | 'note';
-export type NoteFilter = 'all' | 'blinko' | 'note' | 'todo' | 'archived';
+export type NoteFilter = 'all' | 'notes' | 'archive' | 'archived' | 'trash' | 'blinko' | 'note' | 'todo';
 
 export type NoteAttachment = {
   id: string;
@@ -16,26 +16,17 @@ export type NoteDocumentLink = {
   createdAt: Date;
 };
 
-export type NoteAiAction = 'cleanup' | 'summarize' | 'checklist' | 'tags' | 'prompt';
-
-export type NoteAiStatus = {
-  configured: boolean;
-  online: boolean;
-  chat: boolean;
-  transcription: boolean;
-  model: string;
-  whisperModel: string;
-  models: string[];
-};
 
 export type Note = {
   id: string;
   organizationId: string;
   kind: NoteKind;
+  title: string;
   background: string;
   content: string;
   isPinned: boolean;
   isArchived: boolean;
+  deletedAt: Date | null;
   hasOpenTodo: boolean;
   createdBy: string | null;
   createdAt: Date;

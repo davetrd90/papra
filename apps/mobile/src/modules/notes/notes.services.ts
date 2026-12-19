@@ -4,7 +4,7 @@ import { toReadableFileUri } from '../lib/file/file-uri.models';
 import * as FileSystem from 'expo-file-system/legacy';
 
 export type NoteKind = 'blinko' | 'note';
-export type NoteFilter = 'all' | 'blinko' | 'note' | 'todo' | 'archived';
+export type NoteFilter = 'all' | 'notes' | 'archive' | 'archived' | 'trash' | 'blinko' | 'note' | 'todo';
 
 export type NoteAttachment = {
   id: string;
@@ -18,10 +18,12 @@ export type Note = {
   id: string;
   organizationId: string;
   kind: NoteKind;
+  title: string;
   background: string;
   content: string;
   isPinned: boolean;
   isArchived: boolean;
+  deletedAt: Date | null;
   hasOpenTodo: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -37,8 +39,6 @@ export type NoteDocumentLink = {
   createdAt: Date;
 };
 
-export type NoteAiAction = 'cleanup' | 'summarize' | 'checklist' | 'tags' | 'prompt';
-
 export type BlinkoImportSummary = {
   imported: number;
   updated: number;
@@ -51,7 +51,9 @@ function coerceNote(note: Note): Note {
   const dated = coerceDates(note);
   return {
     ...dated,
-    attachments: note.attachments.map((attachment) => coerceDates(attachment)),
+    title: note.title ?? '',
+    deletedAt: note.deletedAt ? new Date(note.deletedAt) : null,
+    attachments: (note.attachments ?? []).map((attachment) => coerceDates(attachment)),
     documents: (note.documents ?? []).map((document) => coerceDates(document)),
   };
 }
@@ -85,20 +87,24 @@ export async function fetchNotes({
 export async function createNote({
   organizationId,
   apiClient,
+  title,
   content,
+  tags,
   kind,
   background,
 }: {
   organizationId: string;
   apiClient: ApiClient;
+  title?: string;
   content: string;
+  tags?: string[];
   kind: NoteKind;
   background?: string;
 }) {
   const { note } = await apiClient<{ note: Note }>({
     method: 'POST',
     path: `/api/organizations/${organizationId}/notes`,
-    body: { content, kind, background },
+    body: { title, content, tags, kind, background },
   });
 
   return { note: coerceNote(note) };
@@ -108,29 +114,38 @@ export async function updateNote({
   organizationId,
   apiClient,
   noteId,
+  title,
   content,
+  tags,
   kind,
   isPinned,
   isArchived,
+  trashed,
   background,
 }: {
   organizationId: string;
   apiClient: ApiClient;
   noteId: string;
+  title?: string;
   content?: string;
+  tags?: string[];
   kind?: NoteKind;
   isPinned?: boolean;
   isArchived?: boolean;
+  trashed?: boolean;
   background?: string;
 }) {
   const { note } = await apiClient<{ note: Note }>({
     method: 'PATCH',
     path: `/api/organizations/${organizationId}/notes/${noteId}`,
     body: {
+      ...(title === undefined ? {} : { title }),
       ...(content === undefined ? {} : { content }),
+      ...(tags === undefined ? {} : { tags }),
       ...(kind === undefined ? {} : { kind }),
       ...(isPinned === undefined ? {} : { isPinned }),
       ...(isArchived === undefined ? {} : { isArchived }),
+      ...(trashed === undefined ? {} : { trashed }),
       ...(background === undefined ? {} : { background }),
     },
   });
@@ -218,84 +233,63 @@ export async function importBlinkoNotes({
   return { summary };
 }
 
-export async function fetchNoteAiStatus({
+export async function fetchNoteLabels({
   organizationId,
   apiClient,
 }: {
   organizationId: string;
   apiClient: ApiClient;
 }) {
-  return apiClient<{
-    configured: boolean;
-    online: boolean;
-    chat: boolean;
-    transcription: boolean;
-  }>({
+  const { labels } = await apiClient<{ labels: string[] }>({
     method: 'GET',
-    path: `/api/organizations/${organizationId}/notes/ai/status`,
+    path: `/api/organizations/${organizationId}/notes/labels`,
   });
+  return { labels };
 }
 
-export async function assistNote({
+export async function createNoteLabel({
   organizationId,
   apiClient,
-  action,
-  text,
-  prompt,
+  name,
 }: {
   organizationId: string;
   apiClient: ApiClient;
-  action: NoteAiAction;
-  text: string;
-  prompt?: string;
+  name: string;
 }) {
-  return apiClient<{ available: boolean; suggestion: string | null }>({
+  const { labels } = await apiClient<{ labels: string[] }>({
     method: 'POST',
-    path: `/api/organizations/${organizationId}/notes/ai`,
-    body: { action, text, prompt },
+    path: `/api/organizations/${organizationId}/notes/labels`,
+    body: { name },
   });
+  return { labels };
 }
 
-export async function transcribeNoteAudio({
+export async function duplicateNote({
   organizationId,
   apiClient,
-  file,
+  noteId,
 }: {
   organizationId: string;
   apiClient: ApiClient;
-  file: { uri: string; name: string; type?: string | null };
+  noteId: string;
 }) {
-  const body = new FormData();
-  body.append('file', {
-    uri: toReadableFileUri(file.uri),
-    name: file.name,
-    type: file.type ?? 'audio/m4a',
-  });
-
-  return apiClient<{ available: boolean; text: string | null; language: string | null }>({
+  const { note } = await apiClient<{ note: Note }>({
     method: 'POST',
-    path: `/api/organizations/${organizationId}/notes/transcribe`,
-    body,
+    path: `/api/organizations/${organizationId}/notes/${noteId}/duplicate`,
   });
+  return { note: coerceNote(note) };
 }
 
-export async function findNoteDocuments({
+export async function emptyNoteTrash({
   organizationId,
   apiClient,
-  query,
 }: {
   organizationId: string;
   apiClient: ApiClient;
-  query: string;
 }) {
-  return apiClient<{
-    available: boolean;
-    usedAi: boolean;
-    documents: NoteDocumentLink[];
-  }>({
+  return apiClient<{ deleted: number }>({
     method: 'POST',
-    path: `/api/organizations/${organizationId}/notes/ai/documents`,
-    body: { query },
+    path: `/api/organizations/${organizationId}/notes/trash/empty`,
   });
 }
 

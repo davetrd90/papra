@@ -1,43 +1,43 @@
 import type { Component, JSX } from 'solid-js';
-import type { Note, NoteFilter, NoteKind } from '../notes.types';
+import type { Note, NoteFilter } from '../notes.types';
+import type { NoteBackgroundId } from '../note-backgrounds';
 import { A, useParams } from '@solidjs/router';
-import { useMutation, useQuery } from '@tanstack/solid-query';
-import { createSignal, For, Show } from 'solid-js';
-import { useI18n } from '@/modules/i18n/i18n.provider';
-import { useConfirmModal } from '@/modules/shared/confirm';
+import { useQuery } from '@tanstack/solid-query';
+import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { queryClient } from '@/modules/shared/query/query-client';
 import { useDebounce } from '@/modules/shared/utils/timing';
 import { Button } from '@/modules/ui/components/button';
-import { EmptyState } from '@/modules/ui/components/empty';
-import { createToast } from '@/modules/ui/components/sonner';
-import { TextField, TextFieldRoot } from '@/modules/ui/components/textfield';
-import { NoteAssistant } from '../components/note-assistant.component';
-import { NoteBackgroundPicker } from '../components/note-background-picker.component';
-import { NoteMarkdown } from '../components/note-markdown.component';
-import type { NoteBackgroundId } from '../note-backgrounds';
-import { NOTE_BACKGROUND_STYLES } from '../note-backgrounds';
-import { toggleMarkdownTask } from '../notes-markdown.models';
+import { fetchOrganizationDocuments } from '@/modules/documents/documents.services';
+import { NOTE_BACKGROUNDS, NOTE_BACKGROUND_STYLES } from '../note-backgrounds';
+import { readChecklist, writeChecklist, type CheckItem } from '../keep-notes.models';
 import {
   createNote,
+  createNoteLabel,
   deleteNote,
   deleteNoteAttachment,
+  deleteNoteLabel,
+  duplicateNote,
+  emptyNoteTrash,
+  fetchNoteLabels,
   fetchNotes,
-  importBlinkoNotes,
   linkNoteDocument,
   noteAttachmentUrl,
-  transcribeNoteAudio,
+  renameNoteLabel,
   updateNote,
   uploadNoteAttachment,
 } from '../notes.services';
 
-const FILTERS: NoteFilter[] = ['all', 'blinko', 'note', 'todo', 'archived'];
+const VIEWS: { id: NoteFilter; label: string }[] = [
+  { id: 'notes', label: 'Notes' },
+  { id: 'archive', label: 'Archive' },
+  { id: 'trash', label: 'Trash' },
+];
 
-function noteSurfaceStyle(background: NoteBackgroundId): JSX.CSSProperties {
-  const surface = NOTE_BACKGROUND_STYLES[background] ?? NOTE_BACKGROUND_STYLES.default;
-
+function surfaceStyle(background: string): JSX.CSSProperties {
+  const surface = NOTE_BACKGROUND_STYLES[(background as NoteBackgroundId) ?? 'default'] ?? NOTE_BACKGROUND_STYLES.default;
   return {
     'background-color': surface.backgroundColor,
-    'color': surface.color,
+    color: surface.color,
     'background-image': surface.backgroundImage,
     'background-size': surface.backgroundSize,
   };
@@ -45,703 +45,503 @@ function noteSurfaceStyle(background: NoteBackgroundId): JSX.CSSProperties {
 
 export const NotesPage: Component = () => {
   const params = useParams();
-  const { t, formatRelativeTime } = useI18n();
-  const { confirm } = useConfirmModal();
   const [getSearch, setSearch] = createSignal('');
   const debouncedSearch = useDebounce(getSearch, 250);
-  const [getFilter, setFilter] = createSignal<NoteFilter>('all');
-  const [getTag, setTag] = createSignal('');
-  const [getDraft, setDraft] = createSignal('');
-  const [getKind, setKind] = createSignal<NoteKind>('blinko');
-  const [getDraftBackground, setDraftBackground] = createSignal<NoteBackgroundId>('default');
-  const [getPreview, setPreview] = createSignal(false);
-  const [getEditingId, setEditingId] = createSignal<string>();
-  const [getEditingContent, setEditingContent] = createSignal('');
-  const [getRecording, setRecording] = createSignal(false);
-  const [getVoiceNotice, setVoiceNotice] = createSignal('');
-  const [getAssistantNoteId, setAssistantNoteId] = createSignal<string>();
-  let mediaRecorder: MediaRecorder | undefined;
-  let recordingChunks: Blob[] = [];
-  let composer: HTMLTextAreaElement | undefined;
-  let importInput: HTMLInputElement | undefined;
-  let attachmentInput: HTMLInputElement | undefined;
-  const setComposer = (element: HTMLTextAreaElement) => {
-    composer = element;
-  };
-  const setImportInput = (element: HTMLInputElement) => {
-    importInput = element;
-  };
-  const setAttachmentInput = (element: HTMLInputElement) => {
-    attachmentInput = element;
-  };
-  let attachmentNoteId = '';
+  const [getView, setView] = createSignal<NoteFilter>('notes');
+  const [getLabel, setLabel] = createSignal('');
+  const [getLayout, setLayout] = createSignal<'grid' | 'list'>('grid');
+  const [getSelected, setSelected] = createSignal<string[]>([]);
+  const [getEditing, setEditing] = createSignal<Note>();
+  const [getShowLabels, setShowLabels] = createSignal(false);
 
   const query = useQuery(() => ({
-    queryKey: [
-      'organizations',
-      params.organizationId,
-      'notes',
-      getFilter(),
-      debouncedSearch(),
-      getTag(),
-    ],
-    queryFn: async () =>
+    queryKey: ['organizations', params.organizationId, 'notes', getView(), debouncedSearch(), getLabel()],
+    queryFn: () =>
       fetchNotes({
         organizationId: params.organizationId,
         search: debouncedSearch(),
-        filter: getFilter(),
-        tag: getTag(),
+        filter: getView() === 'notes' ? 'all' : getView(),
+        tag: getLabel(),
       }),
+  }));
+  const labelsQuery = useQuery(() => ({
+    queryKey: ['organizations', params.organizationId, 'note-labels'],
+    queryFn: () => fetchNoteLabels({ organizationId: params.organizationId }),
   }));
 
   const invalidate = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: ['organizations', params.organizationId, 'notes'],
-    });
+    await queryClient.invalidateQueries({ queryKey: ['organizations', params.organizationId, 'notes'] });
+    await queryClient.invalidateQueries({ queryKey: ['organizations', params.organizationId, 'note-labels'] });
   };
 
-  const appendTranscript = (content: string, transcript: string) => {
-    const next = transcript.trim();
+  const notes = () => query.data?.notes ?? [];
+  const pinned = () => notes().filter((note) => note.isPinned && getView() === 'notes' && !getLabel());
+  const others = () => (getView() === 'notes' && !getLabel() ? notes().filter((note) => !note.isPinned) : notes());
 
-    if (!next) {
-      return content;
-    }
-
-    if (!content.trim() || content.trim() === 'Voice note') {
-      return next;
-    }
-
-    return `${content.trim()}\n\n${next}`;
+  const toggleSelected = (id: string) => {
+    setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   };
 
-  const ensureComposerNote = async (fallback = 'Note') => {
-    const content = getDraft().trim() || fallback;
+  const applySelected = async (patch: { isPinned?: boolean; isArchived?: boolean; trashed?: boolean }) => {
+    for (const noteId of getSelected()) {
+      await updateNote({ ...patch, organizationId: params.organizationId, noteId });
+    }
+    setSelected([]);
+    await invalidate();
+  };
+
+  const openBlank = async () => {
     const { note } = await createNote({
       organizationId: params.organizationId,
-      content,
-      kind: getKind(),
-      background: getDraftBackground(),
+      title: '',
+      content: ' ',
+      kind: 'note',
     });
-    setDraft('');
-    await invalidate();
-    return note;
-  };
-
-  const saveVoiceFile = async (file: File) => {
-    setVoiceNotice('');
-    const note = await ensureComposerNote('Voice note');
-    await uploadNoteAttachment({
-      organizationId: params.organizationId,
-      noteId: note.id,
-      file,
-    });
-
-    try {
-      const transcript = await transcribeNoteAudio({
-        organizationId: params.organizationId,
-        file,
-      });
-
-      if (transcript.available && transcript.text) {
-        await updateNote({
-          organizationId: params.organizationId,
-          noteId: note.id,
-          content: appendTranscript(note.content, transcript.text),
-        });
-      } else {
-        setVoiceNotice('The recording is saved. The Mac mini is offline, so you can transcribe it later.');
-      }
-    } catch {
-      setVoiceNotice('The recording is saved. The Mac mini is offline, so you can transcribe it later.');
-    }
-
-    await invalidate();
-  };
-
-  const retryTranscription = async (note: Note, attachment: Note['attachments'][number]) => {
-    setVoiceNotice('');
-
-    try {
-      const response = await fetch(
-        noteAttachmentUrl({
-          organizationId: params.organizationId,
-          noteId: note.id,
-          attachmentId: attachment.id,
-        }),
-        { credentials: 'include' },
-      );
-      const blob = await response.blob();
-      const file = new File([blob], attachment.name, { type: attachment.mimeType || blob.type });
-      const transcript = await transcribeNoteAudio({ organizationId: params.organizationId, file });
-
-      if (!transcript.available || !transcript.text) {
-        setVoiceNotice('The Mac mini is still offline. The recording is safe.');
-        return;
-      }
-
-      await updateNote({
-        organizationId: params.organizationId,
-        noteId: note.id,
-        content: appendTranscript(note.content, transcript.text),
-      });
-      await invalidate();
-    } catch {
-      setVoiceNotice('The Mac mini is still offline. The recording is safe.');
-    }
-  };
-
-  const toggleRecording = async () => {
-    if (getRecording() && mediaRecorder) {
-      mediaRecorder.stop();
-      setRecording(false);
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      recordingChunks = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          recordingChunks.push(event.data);
-        }
-      };
-      recorder.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const type = recorder.mimeType || 'audio/webm';
-        const file = new File(recordingChunks, `voice-note-${Date.now()}.webm`, { type });
-        void saveVoiceFile(file);
-      };
-      recorder.start();
-      mediaRecorder = recorder;
-      setRecording(true);
-    } catch {
-      setVoiceNotice('Microphone access is needed to record a voice note.');
-    }
-  };
-
-  const attachDocumentToNote = async (noteId: string | undefined, documentId: string) => {
-    const targetId = noteId ?? (await ensureComposerNote()).id;
-    await linkNoteDocument({
-      organizationId: params.organizationId,
-      noteId: targetId,
-      documentId,
-    });
-    await invalidate();
-  };
-
-  const createMutation = useMutation(() => ({
-    mutationFn: async () =>
-      createNote({
-        organizationId: params.organizationId,
-        content: getDraft(),
-        kind: getKind(),
-        background: getDraftBackground(),
-      }),
-    onSuccess: async () => {
-      setDraft('');
-      setDraftBackground('default');
-      setPreview(false);
-      await invalidate();
-      createToast({ type: 'success', message: t('notes.saved') });
-    },
-  }));
-
-  const updateMutation = useMutation(() => ({
-    mutationFn: async (input: {
-      noteId: string;
-      content?: string;
-      kind?: NoteKind;
-      isPinned?: boolean;
-      isArchived?: boolean;
-      background?: NoteBackgroundId;
-    }) => updateNote({ organizationId: params.organizationId, ...input }),
-    onSuccess: async () => {
-      setEditingId(undefined);
-      await invalidate();
-    },
-  }));
-
-  const deleteMutation = useMutation(() => ({
-    mutationFn: async (noteId: string) =>
-      deleteNote({ organizationId: params.organizationId, noteId }),
-    onSuccess: invalidate,
-  }));
-
-  const filterLabel = (filter: NoteFilter) => {
-    if (filter === 'all') return t('notes.filters.all');
-    if (filter === 'blinko') return t('notes.filters.quick');
-    if (filter === 'note') return t('notes.filters.notes');
-    if (filter === 'todo') return t('notes.filters.todo');
-    return t('notes.filters.archived');
-  };
-
-  const insertMarkup = (before: string, after = before) => {
-    const element = composer;
-    if (!element) {
-      setDraft((current) => `${current}${before}${after}`);
-      return;
-    }
-
-    const start = element.selectionStart ?? getDraft().length;
-    const end = element.selectionEnd ?? start;
-    const selected = getDraft().slice(start, end);
-    const next = `${getDraft().slice(0, start)}${before}${selected}${after}${getDraft().slice(end)}`;
-    setDraft(next);
-    queueMicrotask(() => {
-      element.focus();
-      element.selectionStart = start + before.length;
-      element.selectionEnd = start + before.length + selected.length;
-    });
-  };
-
-  const importFile = async (file: File | undefined) => {
-    if (!file) {
-      return;
-    }
-
-    try {
-      const { summary } = await importBlinkoNotes({
-        organizationId: params.organizationId,
-        file,
-      });
-      await invalidate();
-      createToast({
-        type: 'success',
-        message: t('notes.import.success', { count: summary.imported + summary.updated }),
-      });
-    } catch {
-      createToast({ type: 'error', message: t('notes.import.failed') });
-    }
-  };
-
-  const removeNote = async (note: Note) => {
-    const confirmed = await confirm({
-      title: t('notes.delete.title'),
-      message: t('notes.delete.message'),
-      confirmButton: { text: t('notes.actions.delete'), variant: 'destructive' },
-      cancelButton: { text: t('notes.actions.cancel') },
-    });
-
-    if (confirmed) {
-      await deleteMutation.mutateAsync(note.id);
-    }
+    setEditing(note);
   };
 
   return (
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-16 pt-2">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold">{t('notes.title')}</h1>
-        <div class="flex items-center gap-2">
-          <Button variant="outline" onClick={() => importInput?.click()}>
-            <div class="i-tabler-file-import size-4 mr-2" />
-            {t('notes.import.button')}
-          </Button>
-          <input
-            ref={setImportInput}
-            type="file"
-            accept="application/json,.json,.bko,.zip,application/zip"
-            class="hidden"
-            onChange={(event) => {
-              void importFile(event.currentTarget.files?.[0]);
-              event.currentTarget.value = '';
-            }}
-          />
-        </div>
-      </div>
-
-      <TextFieldRoot>
-        <TextField
-          placeholder={t('notes.search.placeholder')}
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pb-28 pt-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          class="h-11 min-w-48 flex-1 rounded-full border border-foreground/15 bg-card/80 px-4 text-sm outline-none"
+          placeholder="Search your notes"
           value={getSearch()}
           onInput={(event) => setSearch(event.currentTarget.value)}
         />
-      </TextFieldRoot>
-
+        <Button size="sm" variant={getLayout() === 'grid' ? 'default' : 'outline'} onClick={() => setLayout('grid')}>
+          Grid
+        </Button>
+        <Button size="sm" variant={getLayout() === 'list' ? 'default' : 'outline'} onClick={() => setLayout('list')}>
+          List
+        </Button>
+      </div>
       <div class="flex flex-wrap gap-2">
-        <For each={FILTERS}>
-          {(filter) => (
+        <For each={VIEWS}>
+          {(item) => (
             <Button
               size="sm"
-              variant={getFilter() === filter ? 'default' : 'outline'}
-              onClick={() => setFilter(filter)}
+              variant={getView() === item.id && !getLabel() ? 'default' : 'outline'}
+              onClick={() => {
+                setView(item.id);
+                setLabel('');
+                setShowLabels(false);
+              }}
             >
-              {filterLabel(filter)}
+              {item.label}
             </Button>
           )}
         </For>
-        <Show when={getTag()}>
-          <Button size="sm" variant="secondary" onClick={() => setTag('')}>
-            #{getTag()}
-          </Button>
-        </Show>
-      </div>
-
-      <Show when={getFilter() !== 'archived'}>
-        <section
-          class="rounded-3xl border border-foreground/10 bg-card/70 p-3"
-          classList={{ 'note-ink': getDraftBackground() !== 'default' }}
-          style={noteSurfaceStyle(getDraftBackground())}
+        <Button
+          size="sm"
+          variant={getShowLabels() || getLabel() ? 'default' : 'outline'}
+          onClick={() => setShowLabels((value) => !value)}
         >
-          <div class="mb-2 flex flex-wrap items-center gap-1">
-            <Button size="icon" variant="ghost" onClick={() => insertMarkup('**')}>
-              <div class="i-tabler-bold size-4" />
-            </Button>
-            <Button size="icon" variant="ghost" onClick={() => insertMarkup('*')}>
-              <div class="i-tabler-italic size-4" />
-            </Button>
-            <Button size="icon" variant="ghost" onClick={() => insertMarkup('\n- ', '')}>
-              <div class="i-tabler-list size-4" />
-            </Button>
-            <Button size="icon" variant="ghost" onClick={() => insertMarkup('\n- [ ] ', '')}>
-              <div class="i-tabler-checkbox size-4" />
-            </Button>
-            <Button size="icon" variant="ghost" onClick={() => insertMarkup('`')}>
-              <div class="i-tabler-code size-4" />
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setPreview((value) => !value)}>
-              {getPreview() ? t('notes.composer.write') : t('notes.composer.preview')}
-            </Button>
-            <Button size="sm" variant={getRecording() ? 'default' : 'outline'} onClick={() => void toggleRecording()}>
-              <div class="i-tabler-microphone size-4 mr-1" />
-              {getRecording() ? 'Stop' : 'Voice note'}
-            </Button>
-            <div class="ml-auto flex gap-1">
-              <Button
-                size="sm"
-                variant={getKind() === 'blinko' ? 'default' : 'outline'}
-                onClick={() => setKind('blinko')}
-              >
-                {t('notes.composer.quick')}
-              </Button>
-              <Button
-                size="sm"
-                variant={getKind() === 'note' ? 'default' : 'outline'}
-                onClick={() => setKind('note')}
-              >
-                {t('notes.composer.note')}
-              </Button>
-            </div>
-          </div>
-          <Show
-            when={getPreview()}
-            fallback={
-              <textarea
-                ref={setComposer}
-                class="min-h-28 w-full resize-y bg-transparent px-2 py-1 text-sm outline-none placeholder:text-muted-foreground"
-                placeholder={t('notes.composer.placeholder')}
-                value={getDraft()}
-                onInput={(event) => setDraft(event.currentTarget.value)}
-              />
-            }
-          >
-            <div class="min-h-28 px-2 py-1">
-              <NoteMarkdown content={getDraft()} />
-            </div>
-          </Show>
-          <Show when={getVoiceNotice()}>
-            <p class="mt-2 text-xs">{getVoiceNotice()}</p>
-          </Show>
-          <NoteAssistant
-            organizationId={params.organizationId}
-            text={getDraft()}
-            onApply={(suggestion) => setDraft(suggestion)}
-            onAttach={(documentId) => attachDocumentToNote(undefined, documentId)}
+          Labels
+        </Button>
+      </div>
+      <Show when={getShowLabels()}>
+        <LabelManager
+          labels={labelsQuery.data?.labels ?? []}
+          onCreate={async (name) => {
+            await createNoteLabel({ organizationId: params.organizationId, name });
+            await invalidate();
+          }}
+          onRename={async (from, to) => {
+            await renameNoteLabel({ organizationId: params.organizationId, from, to });
+            await invalidate();
+          }}
+          onDelete={async (name) => {
+            await deleteNoteLabel({ organizationId: params.organizationId, name });
+            await invalidate();
+          }}
+          onOpen={(name) => {
+            setLabel(name);
+            setView('notes');
+            setShowLabels(false);
+          }}
+        />
+      </Show>
+      <Show when={getView() === 'notes' && !getLabel()}>
+        <button
+          type="button"
+          class="flex items-center gap-3 rounded-2xl border border-foreground/10 bg-card/80 px-4 py-3 text-left"
+          onClick={() => void openBlank()}
+        >
+          <span class="flex-1 text-muted-foreground">Take a note...</span>
+          <span class="text-xs font-semibold">Checklist</span>
+          <span class="text-xs font-semibold">Image</span>
+        </button>
+      </Show>
+      <Show when={getSelected().length > 0}>
+        <div class="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => void applySelected({ isPinned: true })}>Pin</Button>
+          <Button size="sm" onClick={() => void applySelected({ isArchived: true })}>Archive</Button>
+          <Button size="sm" onClick={() => void applySelected({ trashed: true })}>Trash</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
+        </div>
+      </Show>
+      <Show when={getView() === 'trash'}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void emptyNoteTrash({ organizationId: params.organizationId }).then(invalidate)}
+        >
+          Empty trash
+        </Button>
+      </Show>
+      <Show when={pinned().length > 0}>
+        <section>
+          <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pinned</h2>
+          <NoteGrid
+            notes={pinned()}
+            layout={getLayout()}
+            selected={getSelected()}
+            onOpen={setEditing}
+            onToggle={toggleSelected}
           />
-          <div class="mt-2">
-            <NoteBackgroundPicker value={getDraftBackground()} onChange={setDraftBackground} />
-          </div>
-          <div class="mt-2 flex justify-end">
-            <Button
-              disabled={getDraft().trim().length === 0 || createMutation.isPending}
-              onClick={() => createMutation.mutate()}
-            >
-              {t('notes.composer.save')}
-            </Button>
-          </div>
         </section>
       </Show>
+      <section>
+        <Show when={pinned().length > 0}>
+          <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Others</h2>
+        </Show>
+        <NoteGrid
+          notes={others()}
+          layout={getLayout()}
+          selected={getSelected()}
+          onOpen={setEditing}
+          onToggle={toggleSelected}
+        />
+      </section>
+      <Show when={getEditing()}>
+        {(note) => (
+          <NoteEditor
+            note={note()}
+            labels={labelsQuery.data?.labels ?? []}
+            organizationId={params.organizationId}
+            onClose={() => {
+              setEditing(undefined);
+              void invalidate();
+            }}
+          />
+        )}
+      </Show>
+    </div>
+  );
+};
 
-      <Show
-        when={!query.isError}
-        fallback={<p class="text-sm text-destructive">{t('notes.error.load')}</p>}
-      >
+const NoteGrid: Component<{
+  notes: Note[];
+  layout: 'grid' | 'list';
+  selected: string[];
+  onOpen: (note: Note) => void;
+  onToggle: (id: string) => void;
+}> = (props) => (
+  <div class={props.layout === 'grid' ? 'columns-1 gap-3 sm:columns-2' : 'flex flex-col gap-3'}>
+    <For each={props.notes}>
+      {(note) => {
+        const parsed = () => readChecklist(note.content);
+        const openItems = () => parsed().items.filter((item) => !item.checked);
+        const checkedCount = () => parsed().items.filter((item) => item.checked).length;
+        return (
+          <article
+            class="group relative mb-3 break-inside-avoid rounded-2xl border border-foreground/10 p-3"
+            classList={{ 'ring-2 ring-primary': props.selected.includes(note.id) }}
+            style={surfaceStyle(note.background)}
+          >
+            <button type="button" class="block w-full text-left" onClick={() => props.onOpen(note)}>
+              <Show when={note.isPinned}>
+                <span class="absolute right-3 top-3 text-xs">📌</span>
+              </Show>
+              <Show when={note.title}>
+                <h3 class="mb-1 pr-6 text-base font-semibold">{note.title}</h3>
+              </Show>
+              <Show
+                when={parsed().isChecklist}
+                fallback={<p class="line-clamp-6 whitespace-pre-wrap text-sm">{parsed().prose || note.content}</p>}
+              >
+                <ul class="space-y-1 text-sm">
+                  <For each={openItems().slice(0, 6)}>{(item) => <li>☐ {item.text}</li>}</For>
+                  <Show when={checkedCount() > 0}>
+                    <li class="opacity-70">{checkedCount()} checked items</li>
+                  </Show>
+                </ul>
+              </Show>
+              <div class="mt-2 flex flex-wrap gap-1">
+                <For each={note.attachments.filter((item) => item.mimeType.startsWith('image/'))}>
+                  {(image) => (
+                    <img
+                      class="size-16 rounded-lg object-cover"
+                      alt=""
+                      src={noteAttachmentUrl({
+                        organizationId: note.organizationId,
+                        noteId: note.id,
+                        attachmentId: image.id,
+                      })}
+                    />
+                  )}
+                </For>
+                <For each={note.tags}>{(tag) => <span class="rounded-full bg-foreground/10 px-2 py-0.5 text-xs">{tag}</span>}</For>
+              </div>
+            </button>
+            <button
+              type="button"
+              class="absolute left-2 top-2 hidden size-5 rounded border border-current text-xs group-hover:block"
+              classList={{ block: props.selected.includes(note.id) }}
+              onClick={() => props.onToggle(note.id)}
+            >
+              {props.selected.includes(note.id) ? '✓' : ''}
+            </button>
+          </article>
+        );
+      }}
+    </For>
+  </div>
+);
+
+const NoteEditor: Component<{
+  note: Note;
+  labels: string[];
+  organizationId: string;
+  onClose: () => void;
+}> = (props) => {
+  const parsed = () => readChecklist(props.note.content);
+  const [getTitle, setTitle] = createSignal(props.note.title);
+  const [getProse, setProse] = createSignal(parsed().prose);
+  const [getItems, setItems] = createSignal<CheckItem[]>(parsed().isChecklist ? parsed().items : []);
+  const [getChecklist, setChecklist] = createSignal(parsed().isChecklist);
+  const [getSheet, setSheet] = createSignal<'none' | 'color' | 'labels' | 'add' | 'documents'>('none');
+  const [getDocQuery, setDocQuery] = createSignal('');
+  const [getDocs, setDocs] = createSignal<{ id: string; name: string }[]>([]);
+  const [getShowChecked, setShowChecked] = createSignal(false);
+  const [getPinned, setPinned] = createSignal(props.note.isPinned);
+  const [getBackground, setBackground] = createSignal(props.note.background);
+  const [getTags, setTags] = createSignal(props.note.tags);
+  const [getDocuments, setDocuments] = createSignal(props.note.documents);
+  const [getAttachments, setAttachments] = createSignal(props.note.attachments);
+  let recorder: MediaRecorder | undefined;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const content = () => (getChecklist() ? writeChecklist(getProse(), getItems()) : getProse());
+
+  const save = async () => {
+    await updateNote({
+      organizationId: props.organizationId,
+      noteId: props.note.id,
+      title: getTitle(),
+      content: content().trim() || ' ',
+      tags: getTags(),
+    });
+  };
+
+  const schedule = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void save(), 500);
+  };
+
+  onCleanup(() => clearTimeout(saveTimer));
+
+  createEffect(() => {
+    getTitle();
+    getProse();
+    getItems();
+    schedule();
+  });
+
+  const upload = async (file: File) => {
+    const { attachment } = await uploadNoteAttachment({ organizationId: props.organizationId, noteId: props.note.id, file });
+    setAttachments((items) => [...items, attachment]);
+  };
+
+  return (
+    <div class="fixed inset-0 z-50 flex flex-col bg-background/95 p-4 backdrop-blur-md">
+      <div class="mx-auto flex w-full max-w-2xl items-center gap-2">
+        <Button variant="ghost" onClick={() => { void save(); props.onClose(); }}>Back</Button>
+        <div class="ml-auto flex gap-1">
+          <Button size="sm" variant="ghost" onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, isPinned: !getPinned() }).then(() => setPinned((value) => !value))}>
+            {getPinned() ? 'Unpin' : 'Pin'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, isArchived: !props.note.isArchived }).then(props.onClose)}>
+            {props.note.isArchived ? 'Unarchive' : 'Archive'}
+          </Button>
+          <details class="relative">
+            <summary class="cursor-pointer list-none rounded-full px-3 py-2 text-sm">⋮</summary>
+            <div class="absolute right-0 z-10 flex w-44 flex-col rounded-xl border bg-popover p-1 text-sm">
+              <button type="button" class="px-2 py-1 text-left" onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, trashed: true }).then(props.onClose)}>Move to trash</button>
+              <button type="button" class="px-2 py-1 text-left" onClick={() => void duplicateNote({ organizationId: props.organizationId, noteId: props.note.id }).then(props.onClose)}>Make a copy</button>
+              <button type="button" class="px-2 py-1 text-left" onClick={() => setSheet('labels')}>Labels</button>
+              <button type="button" class="px-2 py-1 text-left" onClick={() => void navigator.clipboard.writeText(`${getTitle()}\n${content()}`)}>Share</button>
+            </div>
+          </details>
+        </div>
+      </div>
+        <div class="mx-auto mt-4 flex w-full max-w-2xl flex-1 flex-col gap-3 overflow-auto rounded-3xl border p-4" style={surfaceStyle(getBackground())}>
+        <input class="bg-transparent text-2xl font-medium outline-none" placeholder="Title" value={getTitle()} onInput={(event) => setTitle(event.currentTarget.value)} />
         <Show
-          when={(query.data?.notes.length ?? 0) > 0}
+          when={getChecklist()}
           fallback={
-            <Show when={!query.isLoading}>
-              <EmptyState
-                icon="i-tabler-notebook"
-                title={t('notes.empty.title')}
-                description={t('notes.empty.description')}
-              />
-            </Show>
+            <textarea class="min-h-40 flex-1 resize-none bg-transparent text-base outline-none" placeholder="Note" value={getProse()} onInput={(event) => setProse(event.currentTarget.value)} />
           }
         >
-          <div class="flex flex-col gap-3">
-            <For each={query.data?.notes ?? []}>
-              {(note) => (
-                <article
-                  class="rounded-3xl border border-foreground/10 bg-card/75 p-4"
-                  classList={{
-                    'ring-2 ring-primary/70': note.isPinned && (note.background ?? 'default') === 'default',
-                    'ring-2 ring-current': note.isPinned && (note.background ?? 'default') !== 'default',
-                    'note-ink': (note.background ?? 'default') !== 'default',
-                  }}
-                  style={noteSurfaceStyle((note.background ?? 'default') as NoteBackgroundId)}
-                >
-                  <div
-                    class="mb-2 flex items-center gap-2 text-xs font-medium"
-                    classList={{ 'text-muted-foreground': (note.background ?? 'default') === 'default' }}
-                  >
-                    <span
-                      class="rounded-full px-2 py-0.5"
-                      classList={{
-                        'note-badge': (note.background ?? 'default') !== 'default',
-                        'bg-primary/15 text-foreground': (note.background ?? 'default') === 'default',
-                      }}
-                    >
-                      {note.kind === 'blinko' ? t('notes.kind.blinko') : t('notes.kind.note')}
-                    </span>
-                    <span>{formatRelativeTime(note.updatedAt)}</span>
-                    <Show when={note.isPinned}>
-                      <div class="i-tabler-pin size-3.5" />
-                    </Show>
-                  </div>
-
-                  <Show
-                    when={getEditingId() === note.id}
-                    fallback={
-                      <NoteMarkdown
-                        content={note.content}
-                        onToggleTask={(index) =>
-                          updateMutation.mutate({
-                            noteId: note.id,
-                            content: toggleMarkdownTask({ content: note.content, index }),
-                          })
-                        }
-                      />
-                    }
-                  >
-                    <textarea
-                      class="min-h-28 w-full rounded-xl border border-border bg-background/40 p-2 text-sm"
-                      value={getEditingContent()}
-                      onInput={(event) => setEditingContent(event.currentTarget.value)}
-                    />
-                    <div class="mt-2 flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => setEditingId(undefined)}>
-                        {t('notes.actions.cancel')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          updateMutation.mutate({ noteId: note.id, content: getEditingContent() })
-                        }
-                      >
-                        {t('notes.actions.save')}
-                      </Button>
-                    </div>
-                  </Show>
-
-                  <div class="mt-3 flex flex-wrap gap-1">
-                    <For each={note.tags}>
-                      {(tag) => (
-                        <button
-                          type="button"
-                          class="rounded-full px-2 py-0.5 text-xs"
-                          classList={{
-                            'note-chip': (note.background ?? 'default') !== 'default',
-                            'bg-muted text-primary': (note.background ?? 'default') === 'default',
-                          }}
-                          onClick={() => setTag(tag)}
-                        >
-                          #{tag}
-                        </button>
-                      )}
-                    </For>
-                  </div>
-
-                  <Show when={note.attachments.length > 0}>
-                    <ul class="mt-3 flex flex-col gap-1">
-                      <For each={note.attachments}>
-                        {(attachment) => (
-                          <li class="flex flex-col gap-1 text-sm">
-                            <Show when={attachment.mimeType.startsWith('audio/')}>
-                              <audio
-                                controls
-                                preload="none"
-                                src={noteAttachmentUrl({
-                                  organizationId: params.organizationId,
-                                  noteId: note.id,
-                                  attachmentId: attachment.id,
-                                })}
-                              />
-                              <Button size="sm" variant="outline" onClick={() => void retryTranscription(note, attachment)}>
-                                Transcribe
-                              </Button>
-                            </Show>
-                            <div class="flex items-center justify-between gap-2">
-                              <a
-                                class="truncate"
-                                classList={{ 'text-primary': (note.background ?? 'default') === 'default' }}
-                                href={noteAttachmentUrl({
-                                  organizationId: params.organizationId,
-                                  noteId: note.id,
-                                  attachmentId: attachment.id,
-                                })}
-                              >
-                                {attachment.name}
-                              </a>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  void deleteNoteAttachment({
-                                    organizationId: params.organizationId,
-                                    noteId: note.id,
-                                    attachmentId: attachment.id,
-                                  }).then(invalidate)
-                                }
-                              >
-                                {t('notes.attachments.remove')}
-                              </Button>
-                            </div>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </Show>
-
-                  <Show when={note.documents.length > 0}>
-                    <ul class="mt-3 flex flex-col gap-1">
-                      <For each={note.documents}>
-                        {(document) => (
-                          <li>
-                            <A
-                              class="flex items-center gap-2 rounded-xl border border-current/15 p-2 text-sm"
-                              href={`/organizations/${params.organizationId}/documents/${document.id}`}
-                            >
-                              <img
-                                class="size-10 rounded-lg object-cover"
-                                alt=""
-                                src={`/api/organizations/${params.organizationId}/documents/${document.id}/previews/thumb`}
-                                onError={(event) => {
-                                  event.currentTarget.style.display = 'none';
-                                }}
-                              />
-                              <span class="truncate">{document.name}</span>
-                            </A>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </Show>
-                  <div class="mt-3">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        setAssistantNoteId((current) => (current === note.id ? undefined : note.id))
-                      }
-                    >
-                      Helper
-                    </Button>
-                    <Show when={getAssistantNoteId() === note.id}>
-                      <NoteAssistant
-                        organizationId={params.organizationId}
-                        text={note.content}
-                        onApply={(suggestion) =>
-                          updateMutation.mutate({ noteId: note.id, content: suggestion })
-                        }
-                        onAttach={(documentId) => attachDocumentToNote(note.id, documentId)}
-                      />
-                    </Show>
-                  </div>
-                  <div class="mt-3">
-                    <NoteBackgroundPicker
-                      value={note.background ?? 'default'}
-                      onChange={(background) =>
-                        updateMutation.mutate({ noteId: note.id, background })
-                      }
-                    />
-                  </div>
-                  <div class="mt-3 flex flex-wrap gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      class="note-action font-semibold"
-                      onClick={() =>
-                        updateMutation.mutate({ noteId: note.id, isPinned: !note.isPinned })
-                      }
-                    >
-                      {note.isPinned ? t('notes.actions.unpin') : t('notes.actions.pin')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      class="note-action"
-                      onClick={() =>
-                        updateMutation.mutate({ noteId: note.id, isArchived: !note.isArchived })
-                      }
-                    >
-                      {note.isArchived ? t('notes.actions.unarchive') : t('notes.actions.archive')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      class="note-action"
-                      onClick={() => {
-                        setEditingId(note.id);
-                        setEditingContent(note.content);
-                      }}
-                    >
-                      {t('notes.actions.edit')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      class="note-action"
-                      onClick={() => {
-                        attachmentNoteId = note.id;
-                        attachmentInput?.click();
-                      }}
-                    >
-                      {t('notes.attachments.add')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      class="note-action"
-                      onClick={() => void removeNote(note)}
-                    >
-                      {t('notes.actions.delete')}
-                    </Button>
-                  </div>
-                </article>
+          <For each={getItems().filter((item) => !item.checked)}>
+            {(item) => (
+              <label class="flex items-center gap-2">
+                <input type="checkbox" checked={false} onChange={() => setItems((items) => items.map((entry) => entry === item ? { ...entry, checked: true } : entry))} />
+                <input class="flex-1 bg-transparent outline-none" value={item.text} onInput={(event) => setItems((items) => items.map((entry) => entry === item ? { ...entry, text: event.currentTarget.value } : entry))} />
+                <button type="button" onClick={() => setItems((items) => items.filter((entry) => entry !== item))}>✕</button>
+              </label>
+            )}
+          </For>
+          <button type="button" class="text-left text-sm" onClick={() => setItems((items) => [...items, { checked: false, text: '' }])}>+ List item</button>
+          <button type="button" class="text-left text-sm opacity-70" onClick={() => setShowChecked((value) => !value)}>
+            {getItems().filter((item) => item.checked).length} checked items
+          </button>
+          <Show when={getShowChecked()}>
+            <For each={getItems().filter((item) => item.checked)}>
+              {(item) => (
+                <label class="flex items-center gap-2 opacity-70">
+                  <input type="checkbox" checked onChange={() => setItems((items) => items.map((entry) => entry === item ? { ...entry, checked: false } : entry))} />
+                  <span class="line-through">{item.text}</span>
+                </label>
               )}
             </For>
-          </div>
+            <button type="button" class="text-sm" onClick={() => setItems((items) => items.map((item) => ({ ...item, checked: false })))}>Uncheck all</button>
+            <button type="button" class="text-sm" onClick={() => setItems((items) => items.filter((item) => !item.checked))}>Delete checked</button>
+          </Show>
         </Show>
+        <div class="flex flex-wrap gap-2">
+          <For each={getAttachments()}>
+            {(attachment) => (
+              <div class="text-sm">
+                <Show when={attachment.mimeType.startsWith('image/')} fallback={
+                  <Show when={attachment.mimeType.startsWith('audio/')} fallback={<span>{attachment.name}</span>}>
+                    <audio controls src={noteAttachmentUrl({ organizationId: props.organizationId, noteId: props.note.id, attachmentId: attachment.id })} />
+                  </Show>
+                }>
+                  <img class="h-24 rounded-lg" alt={attachment.name} src={noteAttachmentUrl({ organizationId: props.organizationId, noteId: props.note.id, attachmentId: attachment.id })} />
+                </Show>
+                <button type="button" onClick={() => void deleteNoteAttachment({ organizationId: props.organizationId, noteId: props.note.id, attachmentId: attachment.id }).then(save)}>Remove</button>
+              </div>
+            )}
+          </For>
+          <For each={getDocuments()}>
+            {(document) => (
+              <A href={`/organizations/${props.organizationId}/documents/${document.id}`}>{document.name}</A>
+            )}
+          </For>
+        </div>
+        <p class="text-xs opacity-70">Edited {new Date(props.note.updatedAt).toLocaleString()}</p>
+      </div>
+      <div class="mx-auto mt-3 flex w-full max-w-2xl items-center gap-2">
+        <Button size="sm" variant="outline" onClick={() => setSheet('add')}>+</Button>
+        <Button size="sm" variant="outline" onClick={() => setSheet('color')}>Palette</Button>
+        <Button size="sm" variant="outline" onClick={() => setSheet('labels')}>Label</Button>
+      </div>
+      <Show when={getSheet() === 'color'}>
+        <div class="mx-auto mt-2 flex max-w-2xl flex-wrap gap-2">
+          <For each={NOTE_BACKGROUNDS}>
+            {(background) => (
+              <button
+                type="button"
+                class="size-8 rounded-full border"
+                style={surfaceStyle(background)}
+                onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, background }).then(() => { setBackground(background); setSheet('none'); })}
+              />
+            )}
+          </For>
+        </div>
       </Show>
+      <Show when={getSheet() === 'labels'}>
+        <div class="mx-auto mt-2 flex max-w-2xl flex-col gap-1">
+          <For each={props.labels}>
+            {(label) => (
+              <label class="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={getTags().includes(label)}
+                  onChange={() => {
+                    const tags = getTags().includes(label)
+                      ? getTags().filter((item) => item !== label)
+                      : [...getTags(), label];
+                    setTags(tags);
+                    void updateNote({ organizationId: props.organizationId, noteId: props.note.id, tags });
+                  }}
+                />
+                {label}
+              </label>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={getSheet() === 'add'}>
+        <div class="mx-auto mt-2 flex max-w-2xl flex-wrap gap-2">
+          <label class="cursor-pointer rounded-full border px-3 py-1 text-sm">
+            Add image
+            <input class="hidden" type="file" accept="image/*" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void upload(file); }} />
+          </label>
+          <Button size="sm" variant="outline" onClick={() => setChecklist(true)}>Checkboxes</Button>
+          <Button size="sm" variant="outline" onClick={() => void recordVoice(upload, () => { recorder = undefined; })}>Voice memo</Button>
+          <Button size="sm" variant="outline" onClick={() => setSheet('documents')}>Attach Keepsake document</Button>
+        </div>
+      </Show>
+      <Show when={getSheet() === 'documents'}>
+        <div class="mx-auto mt-2 flex w-full max-w-2xl flex-col gap-2">
+          <input class="rounded-full border px-3 py-2" placeholder="Search documents" value={getDocQuery()} onInput={(event) => setDocQuery(event.currentTarget.value)} />
+          <Button size="sm" onClick={() => void fetchOrganizationDocuments({ organizationId: props.organizationId, pageIndex: 0, pageSize: 12, searchQuery: getDocQuery() }).then((result) => setDocs(result.documents.map((document) => ({ id: document.id, name: document.name }))))}>Search</Button>
+          <For each={getDocs()}>
+            {(document) => (
+              <button type="button" class="text-left" onClick={() => void linkNoteDocument({ organizationId: props.organizationId, noteId: props.note.id, documentId: document.id }).then(({ note }) => { setDocuments(note.documents); setSheet('none'); })}>
+                {document.name}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+};
 
-      <input
-        ref={setAttachmentInput}
-        type="file"
-        class="hidden"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          const noteId = attachmentNoteId;
-          event.currentTarget.value = '';
-          if (!file || noteId.length === 0) {
-            return;
-          }
-          void uploadNoteAttachment({
-            organizationId: params.organizationId,
-            noteId,
-            file,
-          }).then(invalidate);
-        }}
-      />
+async function recordVoice(upload: (file: File) => Promise<void>, done: () => void) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const media = new MediaRecorder(stream);
+  const chunks: Blob[] = [];
+  media.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
+  media.onstop = () => {
+    stream.getTracks().forEach((track) => track.stop());
+    const type = media.mimeType || 'audio/webm';
+    void upload(new File(chunks, `voice-${Date.now()}.webm`, { type }));
+    done();
+  };
+  media.start();
+  setTimeout(() => media.stop(), 15000);
+}
+
+const LabelManager: Component<{
+  labels: string[];
+  onCreate: (name: string) => Promise<void>;
+  onRename: (from: string, to: string) => Promise<void>;
+  onDelete: (name: string) => Promise<void>;
+  onOpen: (name: string) => void;
+}> = (props) => {
+  const [getName, setName] = createSignal('');
+  return (
+    <div class="rounded-2xl border p-3">
+      <div class="flex gap-2">
+        <input class="flex-1 rounded-full border px-3 py-1" placeholder="New label" value={getName()} onInput={(event) => setName(event.currentTarget.value)} />
+        <Button size="sm" onClick={() => { if (getName().trim()) { void props.onCreate(getName().trim()); setName(''); } }}>Create</Button>
+      </div>
+      <ul class="mt-2 space-y-1">
+        <For each={props.labels}>
+          {(label) => (
+            <li class="flex items-center gap-2 text-sm">
+              <button type="button" onClick={() => props.onOpen(label)}>{label}</button>
+              <button type="button" onClick={() => { const next = window.prompt('Rename label', label); if (next?.trim()) void props.onRename(label, next.trim()); }}>Rename</button>
+              <button type="button" onClick={() => void props.onDelete(label)}>Delete</button>
+            </li>
+          )}
+        </For>
+      </ul>
     </div>
   );
 };

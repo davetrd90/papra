@@ -27,9 +27,11 @@ export type NoteDto = {
   id: string;
   organizationId: string;
   kind: NoteKind;
+  title: string;
   content: string;
   isPinned: boolean;
   isArchived: boolean;
+  deletedAt: Date | null;
   hasOpenTodo: boolean;
   createdBy: string | null;
   createdAt: Date;

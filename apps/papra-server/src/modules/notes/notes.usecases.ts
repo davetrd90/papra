@@ -24,19 +24,23 @@ import {
 export async function createOrganizationNote({
   organizationId,
   userId,
+  title = '',
   content,
+  tags,
   kind,
   background = 'default',
   notesRepository,
 }: {
   organizationId: string;
   userId?: string;
+  title?: string;
   content: string;
+  tags?: string[];
   kind: NoteKind;
   background?: NoteBackground;
   notesRepository: NotesRepository;
 }) {
-  const tags = extractNoteTags(content);
+  const names = tags ?? extractNoteTags(content);
   const { note } = await notesRepository.insertNote({
     organizationId,
     createdBy: userId,
@@ -46,10 +50,20 @@ export async function createOrganizationNote({
     hasOpenTodo: hasOpenTodo(content),
   });
 
+  await notesRepository.updateNote({
+    noteId: note.id,
+    organizationId,
+    values: { title },
+  });
+
+  for (const name of names) {
+    await notesRepository.ensureLabel({ organizationId, name });
+  }
+
   await notesRepository.replaceNoteTags({
     noteId: note.id,
     organizationId,
-    names: tags,
+    names,
   });
 
   return notesRepository.getNote({ noteId: note.id, organizationId });
@@ -58,19 +72,25 @@ export async function createOrganizationNote({
 export async function updateOrganizationNote({
   noteId,
   organizationId,
+  title,
   content,
+  tags,
   kind,
   isPinned,
   isArchived,
+  trashed,
   background,
   notesRepository,
 }: {
   noteId: string;
   organizationId: string;
+  title?: string;
   content?: string;
+  tags?: string[];
   kind?: NoteKind;
   isPinned?: boolean;
   isArchived?: boolean;
+  trashed?: boolean;
   background?: NoteBackground;
   notesRepository: NotesRepository;
 }) {
@@ -80,15 +100,16 @@ export async function updateOrganizationNote({
     throw createNoteNotFoundError();
   }
 
-  const nextContent = content ?? existing.content;
   const { note } = await notesRepository.updateNote({
     noteId,
     organizationId,
     values: {
+      ...(title === undefined ? {} : { title }),
       ...(content === undefined ? {} : { content, hasOpenTodo: hasOpenTodo(content) }),
       ...(kind === undefined ? {} : { kind }),
       ...(isPinned === undefined ? {} : { isPinned }),
       ...(isArchived === undefined ? {} : { isArchived }),
+      ...(trashed === undefined ? {} : { deletedAt: trashed ? new Date() : null }),
       ...(background === undefined ? {} : { background }),
       updatedAt: new Date(),
     },
@@ -98,11 +119,17 @@ export async function updateOrganizationNote({
     throw createNoteNotFoundError();
   }
 
-  if (content !== undefined) {
+  const nextTags = tags ?? (content === undefined ? undefined : extractNoteTags(content));
+
+  if (nextTags !== undefined) {
+    for (const name of nextTags) {
+      await notesRepository.ensureLabel({ organizationId, name });
+    }
+
     await notesRepository.replaceNoteTags({
       noteId,
       organizationId,
-      names: extractNoteTags(nextContent),
+      names: nextTags,
     });
   }
 

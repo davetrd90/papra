@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
@@ -9,34 +9,87 @@ import {
   MIN_IMAGE_SCALE,
 } from '../zoomable-image.models';
 
-// The image is laid out with contentFit "contain", so scale 1 shows the whole picture.
-// Pinch zooms in from there, and pan is only useful once the image is larger than the screen.
+// Scale 1 fits the whole photo. Pinch and double-tap zoom in, and one finger
+// pans only after that. The recognizers run together so Android does not wait
+// for a double-tap before it allows a pinch.
 export function ZoomableImage({ uri, label }: { uri: string; label: string }) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const scale = useSharedValue(MIN_IMAGE_SCALE);
   const savedScale = useSharedValue(MIN_IMAGE_SCALE);
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
-  const width = useSharedValue(0);
-  const height = useSharedValue(0);
+  const layoutWidth = useSharedValue(windowWidth);
+  const layoutHeight = useSharedValue(windowHeight);
+
+  const settle = () => {
+    'worklet';
+    const nextScale = clampImageScale(scale.value);
+    const nextX = clampImagePan({
+      translation: translateX.value,
+      size: layoutWidth.value,
+      scale: nextScale,
+    });
+    const nextY = clampImagePan({
+      translation: translateY.value,
+      size: layoutHeight.value,
+      scale: nextScale,
+    });
+    scale.value = withTiming(nextScale);
+    translateX.value = withTiming(nextX);
+    translateY.value = withTiming(nextY);
+    savedScale.value = nextScale;
+    savedTranslateX.value = nextX;
+    savedTranslateY.value = nextY;
+  };
+
+  const reset = () => {
+    'worklet';
+    scale.value = withTiming(MIN_IMAGE_SCALE);
+    translateX.value = withTiming(0);
+    translateY.value = withTiming(0);
+    savedScale.value = MIN_IMAGE_SCALE;
+    savedTranslateX.value = 0;
+    savedTranslateY.value = 0;
+  };
 
   const pinch = Gesture.Pinch()
+    .onBegin(() => {
+      savedScale.value = scale.value;
+      savedTranslateX.value = translateX.value;
+      savedTranslateY.value = translateY.value;
+    })
     .onUpdate((event) => {
-      scale.value = clampImageScale(savedScale.value * event.scale);
+      const nextScale = clampImageScale(savedScale.value * event.scale);
+      scale.value = nextScale;
+      translateX.value = clampImagePan({
+        translation: savedTranslateX.value,
+        size: layoutWidth.value,
+        scale: nextScale,
+      });
+      translateY.value = clampImagePan({
+        translation: savedTranslateY.value,
+        size: layoutHeight.value,
+        scale: nextScale,
+      });
     })
     .onEnd(() => {
-      savedScale.value = scale.value;
-
-      if (scale.value <= MIN_IMAGE_SCALE) {
-        translateX.value = withTiming(0);
-        translateY.value = withTiming(0);
-        savedTranslateX.value = 0;
-        savedTranslateY.value = 0;
+      if (scale.value <= MIN_IMAGE_SCALE + 0.01) {
+        reset();
+        return;
       }
+
+      settle();
     });
 
   const pan = Gesture.Pan()
+    .maxPointers(1)
+    .minDistance(6)
+    .onBegin(() => {
+      savedTranslateX.value = translateX.value;
+      savedTranslateY.value = translateY.value;
+    })
     .onUpdate((event) => {
       if (scale.value <= MIN_IMAGE_SCALE) {
         return;
@@ -44,12 +97,12 @@ export function ZoomableImage({ uri, label }: { uri: string; label: string }) {
 
       translateX.value = clampImagePan({
         translation: savedTranslateX.value + event.translationX,
-        size: width.value,
+        size: layoutWidth.value,
         scale: scale.value,
       });
       translateY.value = clampImagePan({
         translation: savedTranslateY.value + event.translationY,
-        size: height.value,
+        size: layoutHeight.value,
         scale: scale.value,
       });
     })
@@ -60,14 +113,10 @@ export function ZoomableImage({ uri, label }: { uri: string; label: string }) {
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
+    .maxDelay(280)
     .onEnd(() => {
-      if (scale.value > MIN_IMAGE_SCALE) {
-        scale.value = withTiming(MIN_IMAGE_SCALE);
-        savedScale.value = MIN_IMAGE_SCALE;
-        translateX.value = withTiming(0);
-        translateY.value = withTiming(0);
-        savedTranslateX.value = 0;
-        savedTranslateY.value = 0;
+      if (scale.value > MIN_IMAGE_SCALE + 0.05) {
+        reset();
         return;
       }
 
@@ -75,7 +124,7 @@ export function ZoomableImage({ uri, label }: { uri: string; label: string }) {
       savedScale.value = DOUBLE_TAP_IMAGE_SCALE;
     });
 
-  const gesture = Gesture.Exclusive(doubleTap, Gesture.Simultaneous(pinch, pan));
+  const gesture = Gesture.Simultaneous(pinch, pan, doubleTap);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -88,27 +137,37 @@ export function ZoomableImage({ uri, label }: { uri: string; label: string }) {
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
-        style={[styles.fill, animatedStyle]}
+        collapsable={false}
+        style={styles.hitArea}
         onLayout={(event) => {
-          width.value = event.nativeEvent.layout.width;
-          height.value = event.nativeEvent.layout.height;
+          layoutWidth.value = event.nativeEvent.layout.width;
+          layoutHeight.value = event.nativeEvent.layout.height;
         }}
       >
-        <Image
-          source={{ uri }}
-          style={styles.fill}
-          contentFit="contain"
-          accessibilityLabel={label}
-          accessibilityIgnoresInvertColors
-        />
+        <Animated.View style={[styles.fill, animatedStyle]}>
+          <Image
+            source={{ uri }}
+            style={styles.fill}
+            contentFit="contain"
+            pointerEvents="none"
+            accessibilityLabel={label}
+            accessibilityIgnoresInvertColors
+          />
+        </Animated.View>
       </Animated.View>
     </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
+  hitArea: {
+    flex: 1,
+    width: '100%',
+    overflow: 'hidden',
+  },
   fill: {
     flex: 1,
     width: '100%',
+    height: '100%',
   },
 });

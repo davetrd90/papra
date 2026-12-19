@@ -3,9 +3,15 @@ import type { NoteBackground, NoteFilter, NoteKind } from './notes.constants';
 import type { NoteAttachment, NoteDto } from './notes.types';
 import { NOTE_BACKGROUNDS, NOTE_LIST_LIMIT } from './notes.constants';
 import { injectArguments } from '@corentinth/chisels';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { documentsTable } from '../documents/documents.table';
-import { noteAttachmentsTable, noteDocumentsTable, notesTable, noteTagsTable } from './notes.table';
+import {
+  noteAttachmentsTable,
+  noteDocumentsTable,
+  noteLabelsTable,
+  notesTable,
+  noteTagsTable,
+} from './notes.table';
 
 export type NotesRepository = ReturnType<typeof createNotesRepository>;
 
@@ -25,6 +31,11 @@ export function createNotesRepository({ db }: { db: Database }) {
       listNoteAttachments,
       linkNoteDocument,
       unlinkNoteDocument,
+      listLabels,
+      ensureLabel,
+      renameLabel,
+      deleteLabel,
+      listTrashedNoteIds,
     },
     { db },
   );
@@ -45,17 +56,23 @@ async function listNotes({
 }) {
   const conditions = [eq(notesTable.organizationId, organizationId)];
 
-  if (filter === 'archived') {
-    conditions.push(eq(notesTable.isArchived, true));
+  if (filter === 'trash') {
+    conditions.push(isNotNull(notesTable.deletedAt));
   } else {
-    conditions.push(eq(notesTable.isArchived, false));
+    conditions.push(isNull(notesTable.deletedAt));
 
-    if (filter === 'blinko' || filter === 'note') {
-      conditions.push(eq(notesTable.kind, filter));
-    }
+    if (filter === 'archived' || filter === 'archive') {
+      conditions.push(eq(notesTable.isArchived, true));
+    } else {
+      conditions.push(eq(notesTable.isArchived, false));
 
-    if (filter === 'todo') {
-      conditions.push(eq(notesTable.hasOpenTodo, true));
+      if (filter === 'blinko' || filter === 'note') {
+        conditions.push(eq(notesTable.kind, filter));
+      }
+
+      if (filter === 'todo') {
+        conditions.push(eq(notesTable.hasOpenTodo, true));
+      }
     }
   }
 
@@ -74,7 +91,8 @@ async function listNotes({
   if (trimmedSearch.length > 0) {
     const pattern = `%${escapeLike(trimmedSearch)}%`;
     conditions.push(sql`(
-      lower(${notesTable.content}) like ${pattern} escape '\\'
+      lower(${notesTable.title}) like ${pattern} escape '\\'
+      or lower(${notesTable.content}) like ${pattern} escape '\\'
       or exists (
         select 1 from note_tags
         where note_tags.note_id = ${notesTable.id}
@@ -206,12 +224,14 @@ async function updateNote({
   noteId: string;
   organizationId: string;
   values: {
+    title?: string;
     content?: string;
     kind?: NoteKind;
     isPinned?: boolean;
     isArchived?: boolean;
     hasOpenTodo?: boolean;
     background?: NoteBackground;
+    deletedAt?: Date | null;
     createdAt?: Date;
     updatedAt?: Date;
   };
@@ -420,9 +440,11 @@ async function attachRelations({
     id: note.id,
     organizationId: note.organizationId,
     kind: note.kind === 'blinko' ? 'blinko' : 'note',
+    title: note.title ?? '',
     content: note.content,
     isPinned: note.isPinned,
     isArchived: note.isArchived,
+    deletedAt: note.deletedAt ?? null,
     hasOpenTodo: note.hasOpenTodo,
     createdBy: note.createdBy,
     createdAt: note.createdAt,
@@ -503,6 +525,105 @@ async function unlinkNoteDocument({
         eq(noteDocumentsTable.documentId, documentId),
       ),
     );
+}
+
+async function listLabels({
+  organizationId,
+  db,
+}: {
+  organizationId: string;
+  db: Database;
+}) {
+  const used = await db
+    .select({ name: noteTagsTable.name })
+    .from(noteTagsTable)
+    .where(eq(noteTagsTable.organizationId, organizationId));
+
+  for (const row of used) {
+    await ensureLabel({ organizationId, name: row.name, db });
+  }
+
+  const labels = await db
+    .select({ name: noteLabelsTable.name })
+    .from(noteLabelsTable)
+    .where(eq(noteLabelsTable.organizationId, organizationId))
+    .orderBy(noteLabelsTable.name);
+
+  return { labels: [...new Set(labels.map((label) => label.name))] };
+}
+
+async function ensureLabel({
+  organizationId,
+  name,
+  db,
+}: {
+  organizationId: string;
+  name: string;
+  db: Database;
+}) {
+  const trimmed = name.trim();
+
+  if (trimmed.length === 0) {
+    return;
+  }
+
+  await db
+    .insert(noteLabelsTable)
+    .values({ organizationId, name: trimmed })
+    .onConflictDoNothing();
+}
+
+async function renameLabel({
+  organizationId,
+  from,
+  to,
+  db,
+}: {
+  organizationId: string;
+  from: string;
+  to: string;
+  db: Database;
+}) {
+  await db
+    .update(noteTagsTable)
+    .set({ name: to })
+    .where(and(eq(noteTagsTable.organizationId, organizationId), eq(noteTagsTable.name, from)));
+  await db
+    .delete(noteLabelsTable)
+    .where(and(eq(noteLabelsTable.organizationId, organizationId), eq(noteLabelsTable.name, from)));
+  await ensureLabel({ organizationId, name: to, db });
+}
+
+async function deleteLabel({
+  organizationId,
+  name,
+  db,
+}: {
+  organizationId: string;
+  name: string;
+  db: Database;
+}) {
+  await db
+    .delete(noteTagsTable)
+    .where(and(eq(noteTagsTable.organizationId, organizationId), eq(noteTagsTable.name, name)));
+  await db
+    .delete(noteLabelsTable)
+    .where(and(eq(noteLabelsTable.organizationId, organizationId), eq(noteLabelsTable.name, name)));
+}
+
+async function listTrashedNoteIds({
+  organizationId,
+  db,
+}: {
+  organizationId: string;
+  db: Database;
+}) {
+  const rows = await db
+    .select({ id: notesTable.id })
+    .from(notesTable)
+    .where(and(eq(notesTable.organizationId, organizationId), isNotNull(notesTable.deletedAt)));
+
+  return { noteIds: rows.map((row) => row.id) };
 }
 
 function toAttachmentDto(attachment: NoteAttachment) {

@@ -193,38 +193,6 @@ export const configDefinition = {
   planEntitlements: planEntitlementsConfig,
   ai: aiConfig,
   autoTagging: autoTaggingConfig,
-  keepsakeAi: {
-    baseUrl: {
-      doc: 'Base URL of the Mac mini local AI proxy, for example http://10.0.0.232:11435. Leave unset to keep notes working without AI.',
-      schema: v.optional(v.string()),
-      env: 'KEEPSAKE_AI_BASE_URL',
-      default: undefined,
-    },
-    apiKey: {
-      doc: 'Bearer token sent to the Mac mini local AI proxy.',
-      schema: v.optional(v.string()),
-      env: 'KEEPSAKE_AI_API_KEY',
-      default: undefined,
-    },
-    model: {
-      doc: 'Chat model name on the Mac mini proxy.',
-      schema: v.string(),
-      env: 'KEEPSAKE_AI_MODEL',
-      default: 'qwen2.5:7b',
-    },
-    whisperModel: {
-      doc: 'Transcription model name on the Mac mini proxy.',
-      schema: v.string(),
-      env: 'KEEPSAKE_AI_WHISPER_MODEL',
-      default: 'whisper-1',
-    },
-    timeoutMs: {
-      doc: 'How long to wait for the Mac mini before the notes UI gets a clean offline response.',
-      schema: coercedPositiveIntegerSchema,
-      env: 'KEEPSAKE_AI_TIMEOUT_MS',
-      default: 20_000,
-    },
-  },
 } as const satisfies AppConfigDefinition;
 
 const logger = createLogger({ namespace: 'config' });

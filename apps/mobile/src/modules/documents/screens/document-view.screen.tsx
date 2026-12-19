@@ -301,6 +301,7 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     },
     documentContainer: {
       flex: 1,
+      overflow: 'hidden',
       backgroundColor: themeColors.background,
     },
     documentViewer: {

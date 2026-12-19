@@ -7,12 +7,13 @@ export const noteAttachmentIdPrefix = 'nat';
 export const noteAttachmentIdRegex = createPrefixedIdRegex({ prefix: noteAttachmentIdPrefix });
 
 export const noteTagIdPrefix = 'ntg';
+export const noteLabelIdPrefix = 'nbl';
 export const noteDocumentIdPrefix = 'ndl';
 
 export const NOTE_KINDS = ['blinko', 'note'] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 
-export const NOTE_FILTERS = ['all', 'blinko', 'note', 'todo', 'archived'] as const;
+export const NOTE_FILTERS = ['all', 'notes', 'blinko', 'note', 'todo', 'archive', 'archived', 'trash'] as const;
 export type NoteFilter = (typeof NOTE_FILTERS)[number];
 
 export const NOTE_CONTENT_MAX_LENGTH = 100_000;

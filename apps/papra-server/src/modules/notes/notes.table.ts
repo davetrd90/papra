@@ -11,6 +11,7 @@ import {
   noteAttachmentIdPrefix,
   noteDocumentIdPrefix,
   noteIdPrefix,
+  noteLabelIdPrefix,
   noteTagIdPrefix,
 } from './notes.constants';
 
@@ -27,8 +28,10 @@ export const notesTable = sqliteTable(
       onUpdate: 'cascade',
     }),
     kind: text('kind').notNull().default('note'),
+    title: text('title').notNull().default(''),
     content: text('content').notNull().default(''),
     isPinned: integer('is_pinned', { mode: 'boolean' }).notNull().default(false),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
     hasOpenTodo: integer('has_open_todo', { mode: 'boolean' }).notNull().default(false),
     background: text('background').notNull().default('default'),
@@ -110,5 +113,20 @@ export const noteDocumentsTable = sqliteTable(
   (table) => [
     uniqueIndex('note_documents_note_id_document_id_index').on(table.noteId, table.documentId),
     index('note_documents_organization_id_index').on(table.organizationId),
+  ],
+);
+
+export const noteLabelsTable = sqliteTable(
+  'note_labels',
+  {
+    ...createPrimaryKeyField({ prefix: noteLabelIdPrefix }),
+    ...createCreatedAtField(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizationsTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    name: text('name').notNull(),
+  },
+  (table) => [
+    uniqueIndex('note_labels_organization_id_name_index').on(table.organizationId, table.name),
   ],
 );
