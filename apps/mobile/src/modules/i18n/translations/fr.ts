@@ -1,7 +1,7 @@
 import type { AppMessages } from '../i18n.types';
 
 export const fr = {
-  papra: 'Papra',
+  papra: 'Keepsake',
   common: {
     close: 'Fermer',
     cancel: 'Annuler',
@@ -106,14 +106,14 @@ export const fr = {
     share: {
       selectOrganization: 'Veuillez sélectionner une organisation où enregistrer le document.',
       destinationFallback: 'votre organisation',
-      savedTitle: 'Enregistré dans Papra',
+      savedTitle: 'Enregistré dans Keepsake',
       saved: ({ name, destination }: { name: string; destination: string }) =>
         `${name} a été enregistré dans ${destination}.`,
       savedMultiple: ({ count, destination }: { count: number; destination: string }) =>
         count === 1
           ? `${count} document a été enregistré dans ${destination}.`
           : `${count} documents ont été enregistrés dans ${destination}.`,
-      save: 'Enregistrer dans Papra',
+      save: 'Enregistrer dans Keepsake',
       saveMultiple: ({ count }: { count: number }) =>
         count === 1 ? `Enregistrer ${count} document` : `Enregistrer ${count} documents`,
       empty: 'Aucun fichier partagé à enregistrer.',
@@ -239,7 +239,7 @@ export const fr = {
     },
     theme: {
       title: 'Thème',
-      description: 'Choisissez l’apparence de Papra sur cet appareil. Sombre reste le thème par défaut.',
+      description: 'Choisissez l’apparence de Keepsake sur cet appareil. Sombre reste le thème par défaut.',
       dark: 'Sombre',
       light: 'Clair',
       ocean: 'Océan',
@@ -274,12 +274,12 @@ export const fr = {
     subtitle: 'Pour commencer, choisissez où sont stockés vos documents.',
     continue: 'Continuer',
     managedCloud: {
-      title: 'Papra Cloud',
-      description: 'Utilisez le service cloud officiel de Papra',
+      title: 'Keepsake Cloud',
+      description: 'Utilisez le service cloud officiel de Keepsake',
     },
     selfHosted: {
       title: 'Auto-hébergement',
-      description: 'Connectez-vous à votre propre serveur Papra',
+      description: 'Connectez-vous à votre propre serveur Keepsake',
     },
     serverUrl: {
       label: 'URL du serveur',

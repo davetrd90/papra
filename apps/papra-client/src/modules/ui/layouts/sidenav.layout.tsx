@@ -69,6 +69,10 @@ export const SidenavLayout: ParentComponent<{
               <props.sideNav />
             </SheetContent>
           </Sheet>
+          <div class="mr-2 flex shrink-0 items-center gap-1.5 lg:hidden">
+            <img src="/keepsake-logo.png" alt="" class="size-7 rounded-lg" />
+            <span class="text-sm font-semibold">Keepsake</span>
+          </div>
 
           {props.header && <props.header />}
         </div>

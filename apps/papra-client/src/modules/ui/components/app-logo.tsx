@@ -15,8 +15,8 @@ export function AppLogo<T extends ValidComponent = 'div'>(
       class={cn(`text-lg flex items-center gap-2 font-semibold group`, local.class)}
       {...rest}
     >
-      <div class="i-tabler-file-text text-primary rotate-12 size-6 group-hover:rotate-25 transition" />
-      Papra
+      <img src="/keepsake-logo.png" alt="" class="size-7 rounded-lg" />
+      Keepsake
     </Polymorphic>
   );
 }

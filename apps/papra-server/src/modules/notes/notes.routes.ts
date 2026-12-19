@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import * as v from 'valibot';
 import { requireAuthentication } from '../app/auth/auth.middleware';
 import { getUser } from '../app/auth/auth.models';
+import { documentIdSchema } from '../documents/documents.schemas';
 import { organizationIdSchema } from '../organizations/organization.schemas';
 import { createOrganizationsRepository } from '../organizations/organizations.repository';
 import { ensureUserIsInOrganization } from '../organizations/organizations.usecases';
@@ -18,6 +19,8 @@ import {
   createNoteBodySchema,
   updateNoteBodySchema,
 } from './notes.schemas';
+import { createKeepsakeAiClient } from './notes-ai.client';
+import { assistNote, findDocumentsForNote, transcribeNoteAudio } from './notes-ai.usecases';
 import {
   addOrganizationNoteAttachment,
   createOrganizationNote,
@@ -29,7 +32,10 @@ import {
   updateOrganizationNote,
 } from './notes.usecases';
 
+const noteAiActionSchema = v.picklist(['cleanup', 'summarize', 'checklist', 'tags', 'prompt']);
+
 export function registerNotesRoutes(context: RouteDefinitionContext) {
+  setupNoteAiRoutes(context);
   setupListNotesRoute(context);
   setupCreateNoteRoute(context);
   setupImportBlinkoNotesRoute(context);
@@ -259,9 +265,11 @@ function setupGetNoteAttachmentRoute({ app, db, documentsStorageService }: Route
         documentsStorageService,
       });
 
+      const inline = attachment.mimeType.startsWith('audio/') || attachment.mimeType.startsWith('image/');
+
       return context.body(Readable.toWeb(fileStream) as ReadableStream, 200, {
-        'Content-Type': 'application/octet-stream',
-        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.originalName)}`,
+        'Content-Type': inline ? attachment.mimeType : 'application/octet-stream',
+        'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(attachment.originalName)}`,
         'Content-Length': String(attachment.originalSize),
         'X-Content-Type-Options': 'nosniff',
       });
@@ -297,6 +305,147 @@ function setupDeleteNoteAttachmentRoute({
         documentsStorageService,
       });
 
+      return context.body(null, 204);
+    },
+  );
+}
+
+function setupNoteAiRoutes({
+  app,
+  db,
+  config,
+  documentSearchServices,
+}: RouteDefinitionContext) {
+  const settings = () => ({
+    baseUrl: config.keepsakeAi.baseUrl,
+    apiKey: config.keepsakeAi.apiKey,
+    model: config.keepsakeAi.model,
+    whisperModel: config.keepsakeAi.whisperModel,
+    timeoutMs: config.keepsakeAi.timeoutMs,
+  });
+
+  app.get(
+    '/api/organizations/:organizationId/notes/ai/status',
+    requireAuthentication({ apiKeyPermissions: ['documents:read'] }),
+    validateParams(v.strictObject({ organizationId: organizationIdSchema })),
+    async (context) => {
+      const { userId } = getUser({ context });
+      const { organizationId } = context.req.valid('param');
+      await ensureMember({ db, userId, organizationId });
+      const status = await createKeepsakeAiClient({ settings: settings() }).status();
+      return context.json(status);
+    },
+  );
+
+  app.post(
+    '/api/organizations/:organizationId/notes/transcribe',
+    requireAuthentication({ apiKeyPermissions: ['documents:create'] }),
+    validateParams(v.strictObject({ organizationId: organizationIdSchema })),
+    async (context) => {
+      const { userId } = getUser({ context });
+      const { organizationId } = context.req.valid('param');
+      await ensureMember({ db, userId, organizationId });
+      const formData = await context.req.raw.formData();
+      const file = formData.get('file');
+
+      if (!(file instanceof File)) {
+        return context.json({ available: false, text: null, language: null });
+      }
+
+      const transcript = await transcribeNoteAudio({ file, settings: settings() });
+      return context.json(transcript);
+    },
+  );
+
+  app.post(
+    '/api/organizations/:organizationId/notes/ai',
+    requireAuthentication({ apiKeyPermissions: ['documents:read'] }),
+    validateParams(v.strictObject({ organizationId: organizationIdSchema })),
+    validateJsonBody(
+      v.strictObject({
+        action: noteAiActionSchema,
+        text: v.pipe(v.string(), v.maxLength(100_000)),
+        prompt: v.optional(v.pipe(v.string(), v.maxLength(2_000))),
+      }),
+    ),
+    async (context) => {
+      const { userId } = getUser({ context });
+      const { organizationId } = context.req.valid('param');
+      const { action, text, prompt } = context.req.valid('json');
+      await ensureMember({ db, userId, organizationId });
+      const result = await assistNote({ action, text, prompt, settings: settings() });
+      return context.json(result);
+    },
+  );
+
+  app.post(
+    '/api/organizations/:organizationId/notes/ai/documents',
+    requireAuthentication({ apiKeyPermissions: ['documents:read'] }),
+    validateParams(v.strictObject({ organizationId: organizationIdSchema })),
+    validateJsonBody(v.strictObject({ query: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(500)) })),
+    async (context) => {
+      const { userId } = getUser({ context });
+      const { organizationId } = context.req.valid('param');
+      const { query } = context.req.valid('json');
+      await ensureMember({ db, userId, organizationId });
+      const result = await findDocumentsForNote({
+        query,
+        organizationId,
+        settings: settings(),
+        documentSearchServices,
+        db,
+      });
+      return context.json(result);
+    },
+  );
+
+  app.post(
+    '/api/organizations/:organizationId/notes/:noteId/documents',
+    requireAuthentication({ apiKeyPermissions: ['documents:update'] }),
+    validateParams(
+      v.strictObject({ organizationId: organizationIdSchema, noteId: noteIdSchema }),
+    ),
+    validateJsonBody(v.strictObject({ documentId: documentIdSchema })),
+    async (context) => {
+      const { userId } = getUser({ context });
+      const { organizationId, noteId } = context.req.valid('param');
+      const { documentId } = context.req.valid('json');
+      await ensureMember({ db, userId, organizationId });
+      const { linked } = await createNotesRepository({ db }).linkNoteDocument({
+        noteId,
+        organizationId,
+        documentId,
+      });
+
+      if (!linked) {
+        throw createNoteNotFoundError();
+      }
+
+      const { note } = await createNotesRepository({ db }).getNote({ noteId, organizationId });
+
+      if (!note) {
+        throw createNoteNotFoundError();
+      }
+
+      return context.json({ note });
+    },
+  );
+
+  app.delete(
+    '/api/organizations/:organizationId/notes/:noteId/documents/:documentId',
+    requireAuthentication({ apiKeyPermissions: ['documents:update'] }),
+    validateParams(
+      v.strictObject({
+        organizationId: organizationIdSchema,
+        noteId: noteIdSchema,
+        documentId: documentIdSchema,
+      }),
+    ),
+    async (context) => {
+      const { userId } = getUser({ context });
+      const { organizationId, noteId, documentId } = context.req.valid('param');
+      await ensureMember({ db, userId, organizationId });
+      await createNotesRepository({ db }).unlinkNoteDocument({ noteId, organizationId, documentId });
       return context.body(null, 204);
     },
   );

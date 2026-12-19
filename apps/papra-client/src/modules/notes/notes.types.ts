@@ -9,6 +9,25 @@ export type NoteAttachment = {
   createdAt: Date;
 };
 
+export type NoteDocumentLink = {
+  id: string;
+  name: string;
+  mimeType: string;
+  createdAt: Date;
+};
+
+export type NoteAiAction = 'cleanup' | 'summarize' | 'checklist' | 'tags' | 'prompt';
+
+export type NoteAiStatus = {
+  configured: boolean;
+  online: boolean;
+  chat: boolean;
+  transcription: boolean;
+  model: string;
+  whisperModel: string;
+  models: string[];
+};
+
 export type Note = {
   id: string;
   organizationId: string;
@@ -23,6 +42,7 @@ export type Note = {
   updatedAt: Date;
   tags: string[];
   attachments: NoteAttachment[];
+  documents: NoteDocumentLink[];
 };
 
 export type BlinkoImportSummary = {

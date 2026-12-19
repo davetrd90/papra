@@ -24,13 +24,13 @@ const isDevelopment = process.env.APP_VARIANT === 'development';
 
 const profile = isDevelopment
   ? {
-      name: 'Papra - dev',
+      name: 'Keepsake - dev',
       scheme: 'papra-dev',
       ios: { bundleIdentifier: 'app.papra.ios.dev' },
       android: { package: 'app.papra.android.dev' },
     }
   : {
-      name: 'Papra Previews',
+      name: 'Keepsake',
       scheme: 'papra-previews',
       ios: { bundleIdentifier: 'app.papra.ios.previews' },
       android: { package: 'app.papra.android.previews' },
@@ -56,7 +56,7 @@ const config: ExpoConfig = {
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: '#1A181A',
+      backgroundColor: '#F2F2F2',
       foregroundImage: './src/assets/images/android-icon-foreground.png',
       backgroundImage: './src/assets/images/android-icon-background.png',
       monochromeImage: './src/assets/images/android-icon-monochrome.png',
@@ -83,10 +83,10 @@ const config: ExpoConfig = {
         image: './src/assets/images/splash-icon.png',
         imageWidth: 200,
         resizeMode: 'contain',
-        backgroundColor: '#ffffff',
+        backgroundColor: '#F4F4F4',
         dark: {
           image: './src/assets/images/splash-icon-dark.png',
-          backgroundColor: '#000000',
+          backgroundColor: '#F4F4F4',
         },
       },
     ],
@@ -105,6 +105,12 @@ const config: ExpoConfig = {
       },
     ],
     'expo-localization',
+    [
+      'expo-audio',
+      {
+        microphonePermission: 'Allow Keepsake to record voice notes.',
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

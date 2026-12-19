@@ -1,6 +1,6 @@
 import type { Component, JSX } from 'solid-js';
 import type { Note, NoteFilter, NoteKind } from '../notes.types';
-import { useParams } from '@solidjs/router';
+import { A, useParams } from '@solidjs/router';
 import { useMutation, useQuery } from '@tanstack/solid-query';
 import { createSignal, For, Show } from 'solid-js';
 import { useI18n } from '@/modules/i18n/i18n.provider';
@@ -11,6 +11,7 @@ import { Button } from '@/modules/ui/components/button';
 import { EmptyState } from '@/modules/ui/components/empty';
 import { createToast } from '@/modules/ui/components/sonner';
 import { TextField, TextFieldRoot } from '@/modules/ui/components/textfield';
+import { NoteAssistant } from '../components/note-assistant.component';
 import { NoteBackgroundPicker } from '../components/note-background-picker.component';
 import { NoteMarkdown } from '../components/note-markdown.component';
 import type { NoteBackgroundId } from '../note-backgrounds';
@@ -22,6 +23,9 @@ import {
   deleteNoteAttachment,
   fetchNotes,
   importBlinkoNotes,
+  linkNoteDocument,
+  noteAttachmentUrl,
+  transcribeNoteAudio,
   updateNote,
   uploadNoteAttachment,
 } from '../notes.services';
@@ -53,6 +57,11 @@ export const NotesPage: Component = () => {
   const [getPreview, setPreview] = createSignal(false);
   const [getEditingId, setEditingId] = createSignal<string>();
   const [getEditingContent, setEditingContent] = createSignal('');
+  const [getRecording, setRecording] = createSignal(false);
+  const [getVoiceNotice, setVoiceNotice] = createSignal('');
+  const [getAssistantNoteId, setAssistantNoteId] = createSignal<string>();
+  let mediaRecorder: MediaRecorder | undefined;
+  let recordingChunks: Blob[] = [];
   let composer: HTMLTextAreaElement | undefined;
   let importInput: HTMLInputElement | undefined;
   let attachmentInput: HTMLInputElement | undefined;
@@ -89,6 +98,136 @@ export const NotesPage: Component = () => {
     await queryClient.invalidateQueries({
       queryKey: ['organizations', params.organizationId, 'notes'],
     });
+  };
+
+  const appendTranscript = (content: string, transcript: string) => {
+    const next = transcript.trim();
+
+    if (!next) {
+      return content;
+    }
+
+    if (!content.trim() || content.trim() === 'Voice note') {
+      return next;
+    }
+
+    return `${content.trim()}\n\n${next}`;
+  };
+
+  const ensureComposerNote = async (fallback = 'Note') => {
+    const content = getDraft().trim() || fallback;
+    const { note } = await createNote({
+      organizationId: params.organizationId,
+      content,
+      kind: getKind(),
+      background: getDraftBackground(),
+    });
+    setDraft('');
+    await invalidate();
+    return note;
+  };
+
+  const saveVoiceFile = async (file: File) => {
+    setVoiceNotice('');
+    const note = await ensureComposerNote('Voice note');
+    await uploadNoteAttachment({
+      organizationId: params.organizationId,
+      noteId: note.id,
+      file,
+    });
+
+    try {
+      const transcript = await transcribeNoteAudio({
+        organizationId: params.organizationId,
+        file,
+      });
+
+      if (transcript.available && transcript.text) {
+        await updateNote({
+          organizationId: params.organizationId,
+          noteId: note.id,
+          content: appendTranscript(note.content, transcript.text),
+        });
+      } else {
+        setVoiceNotice('The recording is saved. The Mac mini is offline, so you can transcribe it later.');
+      }
+    } catch {
+      setVoiceNotice('The recording is saved. The Mac mini is offline, so you can transcribe it later.');
+    }
+
+    await invalidate();
+  };
+
+  const retryTranscription = async (note: Note, attachment: Note['attachments'][number]) => {
+    setVoiceNotice('');
+
+    try {
+      const response = await fetch(
+        noteAttachmentUrl({
+          organizationId: params.organizationId,
+          noteId: note.id,
+          attachmentId: attachment.id,
+        }),
+        { credentials: 'include' },
+      );
+      const blob = await response.blob();
+      const file = new File([blob], attachment.name, { type: attachment.mimeType || blob.type });
+      const transcript = await transcribeNoteAudio({ organizationId: params.organizationId, file });
+
+      if (!transcript.available || !transcript.text) {
+        setVoiceNotice('The Mac mini is still offline. The recording is safe.');
+        return;
+      }
+
+      await updateNote({
+        organizationId: params.organizationId,
+        noteId: note.id,
+        content: appendTranscript(note.content, transcript.text),
+      });
+      await invalidate();
+    } catch {
+      setVoiceNotice('The Mac mini is still offline. The recording is safe.');
+    }
+  };
+
+  const toggleRecording = async () => {
+    if (getRecording() && mediaRecorder) {
+      mediaRecorder.stop();
+      setRecording(false);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      recordingChunks = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          recordingChunks.push(event.data);
+        }
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const type = recorder.mimeType || 'audio/webm';
+        const file = new File(recordingChunks, `voice-note-${Date.now()}.webm`, { type });
+        void saveVoiceFile(file);
+      };
+      recorder.start();
+      mediaRecorder = recorder;
+      setRecording(true);
+    } catch {
+      setVoiceNotice('Microphone access is needed to record a voice note.');
+    }
+  };
+
+  const attachDocumentToNote = async (noteId: string | undefined, documentId: string) => {
+    const targetId = noteId ?? (await ensureComposerNote()).id;
+    await linkNoteDocument({
+      organizationId: params.organizationId,
+      noteId: targetId,
+      documentId,
+    });
+    await invalidate();
   };
 
   const createMutation = useMutation(() => ({
@@ -263,6 +402,10 @@ export const NotesPage: Component = () => {
             <Button size="sm" variant="ghost" onClick={() => setPreview((value) => !value)}>
               {getPreview() ? t('notes.composer.write') : t('notes.composer.preview')}
             </Button>
+            <Button size="sm" variant={getRecording() ? 'default' : 'outline'} onClick={() => void toggleRecording()}>
+              <div class="i-tabler-microphone size-4 mr-1" />
+              {getRecording() ? 'Stop' : 'Voice note'}
+            </Button>
             <div class="ml-auto flex gap-1">
               <Button
                 size="sm"
@@ -296,6 +439,15 @@ export const NotesPage: Component = () => {
               <NoteMarkdown content={getDraft()} />
             </div>
           </Show>
+          <Show when={getVoiceNotice()}>
+            <p class="mt-2 text-xs">{getVoiceNotice()}</p>
+          </Show>
+          <NoteAssistant
+            organizationId={params.organizationId}
+            text={getDraft()}
+            onApply={(suggestion) => setDraft(suggestion)}
+            onAttach={(documentId) => attachDocumentToNote(undefined, documentId)}
+          />
           <div class="mt-2">
             <NoteBackgroundPicker value={getDraftBackground()} onChange={setDraftBackground} />
           </div>
@@ -413,33 +565,98 @@ export const NotesPage: Component = () => {
                     <ul class="mt-3 flex flex-col gap-1">
                       <For each={note.attachments}>
                         {(attachment) => (
-                          <li class="flex items-center justify-between gap-2 text-sm">
-                            <a
-                              class="truncate"
-                              classList={{ 'text-primary': (note.background ?? 'default') === 'default' }}
-                              href={`/api/organizations/${params.organizationId}/notes/${note.id}/attachments/${attachment.id}`}
-                            >
-                              {attachment.name}
-                            </a>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() =>
-                                void deleteNoteAttachment({
+                          <li class="flex flex-col gap-1 text-sm">
+                            <Show when={attachment.mimeType.startsWith('audio/')}>
+                              <audio
+                                controls
+                                preload="none"
+                                src={noteAttachmentUrl({
                                   organizationId: params.organizationId,
                                   noteId: note.id,
                                   attachmentId: attachment.id,
-                                }).then(invalidate)
-                              }
-                            >
-                              {t('notes.attachments.remove')}
-                            </Button>
+                                })}
+                              />
+                              <Button size="sm" variant="outline" onClick={() => void retryTranscription(note, attachment)}>
+                                Transcribe
+                              </Button>
+                            </Show>
+                            <div class="flex items-center justify-between gap-2">
+                              <a
+                                class="truncate"
+                                classList={{ 'text-primary': (note.background ?? 'default') === 'default' }}
+                                href={noteAttachmentUrl({
+                                  organizationId: params.organizationId,
+                                  noteId: note.id,
+                                  attachmentId: attachment.id,
+                                })}
+                              >
+                                {attachment.name}
+                              </a>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  void deleteNoteAttachment({
+                                    organizationId: params.organizationId,
+                                    noteId: note.id,
+                                    attachmentId: attachment.id,
+                                  }).then(invalidate)
+                                }
+                              >
+                                {t('notes.attachments.remove')}
+                              </Button>
+                            </div>
                           </li>
                         )}
                       </For>
                     </ul>
                   </Show>
 
+                  <Show when={note.documents.length > 0}>
+                    <ul class="mt-3 flex flex-col gap-1">
+                      <For each={note.documents}>
+                        {(document) => (
+                          <li>
+                            <A
+                              class="flex items-center gap-2 rounded-xl border border-current/15 p-2 text-sm"
+                              href={`/organizations/${params.organizationId}/documents/${document.id}`}
+                            >
+                              <img
+                                class="size-10 rounded-lg object-cover"
+                                alt=""
+                                src={`/api/organizations/${params.organizationId}/documents/${document.id}/previews/thumb`}
+                                onError={(event) => {
+                                  event.currentTarget.style.display = 'none';
+                                }}
+                              />
+                              <span class="truncate">{document.name}</span>
+                            </A>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+                  <div class="mt-3">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setAssistantNoteId((current) => (current === note.id ? undefined : note.id))
+                      }
+                    >
+                      Helper
+                    </Button>
+                    <Show when={getAssistantNoteId() === note.id}>
+                      <NoteAssistant
+                        organizationId={params.organizationId}
+                        text={note.content}
+                        onApply={(suggestion) =>
+                          updateMutation.mutate({ noteId: note.id, content: suggestion })
+                        }
+                        onAttach={(documentId) => attachDocumentToNote(note.id, documentId)}
+                      />
+                    </Show>
+                  </div>
                   <div class="mt-3">
                     <NoteBackgroundPicker
                       value={note.background ?? 'default'}

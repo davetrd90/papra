@@ -33,6 +33,7 @@ import { documentsViewPreferencesMigration } from './list/0030-documents-view-pr
 import { foldersMigration } from './list/0031-folders.migration';
 import { notesMigration } from './list/0032-notes.migration';
 import { noteBackgroundsMigration } from './list/0033-note-backgrounds.migration';
+import { noteDocumentsMigration } from './list/0034-note-documents.migration';
 
 export const migrations: Migration[] = [
   initialSchemaSetupMigration,
@@ -68,4 +69,5 @@ export const migrations: Migration[] = [
   foldersMigration,
   notesMigration,
   noteBackgroundsMigration,
+  noteDocumentsMigration,
 ];

@@ -1,7 +1,7 @@
 import type { CustomHeaderIssueCode } from '@/modules/config/config.models';
 
 export const en = {
-  papra: 'Papra',
+  papra: 'Keepsake',
   common: {
     close: 'Close',
     cancel: 'Cancel',
@@ -106,12 +106,12 @@ export const en = {
     share: {
       selectOrganization: 'Please select an organization to save the document to.',
       destinationFallback: 'your organization',
-      savedTitle: 'Saved to Papra',
+      savedTitle: 'Saved to Keepsake',
       saved: ({ name, destination }: { name: string; destination: string }) =>
         `${name} has been saved to ${destination}.`,
       savedMultiple: ({ count, destination }: { count: number; destination: string }) =>
         `${count} documents have been saved to ${destination}.`,
-      save: 'Save to Papra',
+      save: 'Save to Keepsake',
       saveMultiple: ({ count }: { count: number }) => `Save ${count} documents`,
       empty: 'No shared file to save.',
       uploading: 'Uploading...',
@@ -234,7 +234,7 @@ export const en = {
     },
     theme: {
       title: 'Theme',
-      description: 'Choose how Papra looks on this device. Dark stays the default.',
+      description: 'Choose how Keepsake looks on this device. Dark stays the default.',
       dark: 'Dark',
       light: 'Light',
       ocean: 'Ocean',
@@ -293,11 +293,11 @@ export const en = {
     continue: 'Continue',
     managedCloud: {
       title: 'Managed Cloud',
-      description: 'Use the official Papra cloud service',
+      description: 'Use the official Keepsake cloud service',
     },
     selfHosted: {
       title: 'Self-Hosted',
-      description: 'Connect to your own Papra server',
+      description: 'Connect to your own Keepsake server',
     },
     serverUrl: {
       label: 'Server URL',

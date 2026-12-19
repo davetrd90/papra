@@ -210,12 +210,16 @@ const OrganizationLayoutSideNav: Component = () => {
       footer={() => <UpgradeCTAFooter organizationId={params.organizationId} />}
       header={() => (
         <div class="p-4 pb-0 min-w-0 max-w-full">
+          <div class="mb-3 flex items-center gap-2 px-1">
+            <img src="/keepsake-logo.png" alt="" class="size-8 rounded-lg" />
+            <span class="text-base font-semibold">Keepsake</span>
+          </div>
           <Show
             when={organizationsQuery.data}
             fallback={
               <div class="flex items-center gap-2 min-w-0 p-2 border rounded-lg">
                 <span class="p-1.5 rounded text-lg font-bold flex items-center bg-muted light:border dark:bg-primary/10 text-primary flex-shrink-0">
-                  <div class="i-tabler-file-text size-5.5" />
+                  <img src="/keepsake-logo.png" alt="" class="size-5.5 rounded-md" />
                 </span>
 
                 <Skeleton class="h-4 flex-1" />
@@ -267,7 +271,7 @@ const OrganizationLayoutSideNav: Component = () => {
                   {(state) => (
                     <>
                       <span class="p-1.5 rounded text-lg font-bold flex items-center bg-muted light:border dark:bg-primary/10 text-primary transition flex-shrink-0">
-                        <div class="i-tabler-file-text size-5.5" />
+                        <img src="/keepsake-logo.png" alt="" class="size-5.5 rounded-md" />
                       </span>
 
                       <span class="truncate text-base font-medium">

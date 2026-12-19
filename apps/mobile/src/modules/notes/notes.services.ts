@@ -27,7 +27,17 @@ export type Note = {
   updatedAt: Date;
   tags: string[];
   attachments: NoteAttachment[];
+  documents: NoteDocumentLink[];
 };
+
+export type NoteDocumentLink = {
+  id: string;
+  name: string;
+  mimeType: string;
+  createdAt: Date;
+};
+
+export type NoteAiAction = 'cleanup' | 'summarize' | 'checklist' | 'tags' | 'prompt';
 
 export type BlinkoImportSummary = {
   imported: number;
@@ -42,6 +52,7 @@ function coerceNote(note: Note): Note {
   return {
     ...dated,
     attachments: note.attachments.map((attachment) => coerceDates(attachment)),
+    documents: (note.documents ?? []).map((document) => coerceDates(document)),
   };
 }
 
@@ -205,4 +216,105 @@ export async function importBlinkoNotes({
   });
 
   return { summary };
+}
+
+export async function fetchNoteAiStatus({
+  organizationId,
+  apiClient,
+}: {
+  organizationId: string;
+  apiClient: ApiClient;
+}) {
+  return apiClient<{
+    configured: boolean;
+    online: boolean;
+    chat: boolean;
+    transcription: boolean;
+  }>({
+    method: 'GET',
+    path: `/api/organizations/${organizationId}/notes/ai/status`,
+  });
+}
+
+export async function assistNote({
+  organizationId,
+  apiClient,
+  action,
+  text,
+  prompt,
+}: {
+  organizationId: string;
+  apiClient: ApiClient;
+  action: NoteAiAction;
+  text: string;
+  prompt?: string;
+}) {
+  return apiClient<{ available: boolean; suggestion: string | null }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/ai`,
+    body: { action, text, prompt },
+  });
+}
+
+export async function transcribeNoteAudio({
+  organizationId,
+  apiClient,
+  file,
+}: {
+  organizationId: string;
+  apiClient: ApiClient;
+  file: { uri: string; name: string; type?: string | null };
+}) {
+  const body = new FormData();
+  body.append('file', {
+    uri: toReadableFileUri(file.uri),
+    name: file.name,
+    type: file.type ?? 'audio/m4a',
+  });
+
+  return apiClient<{ available: boolean; text: string | null; language: string | null }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/transcribe`,
+    body,
+  });
+}
+
+export async function findNoteDocuments({
+  organizationId,
+  apiClient,
+  query,
+}: {
+  organizationId: string;
+  apiClient: ApiClient;
+  query: string;
+}) {
+  return apiClient<{
+    available: boolean;
+    usedAi: boolean;
+    documents: NoteDocumentLink[];
+  }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/ai/documents`,
+    body: { query },
+  });
+}
+
+export async function linkNoteDocument({
+  organizationId,
+  apiClient,
+  noteId,
+  documentId,
+}: {
+  organizationId: string;
+  apiClient: ApiClient;
+  noteId: string;
+  documentId: string;
+}) {
+  const { note } = await apiClient<{ note: Note }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/${noteId}/documents`,
+    body: { documentId },
+  });
+
+  return { note: coerceNote(note) };
 }

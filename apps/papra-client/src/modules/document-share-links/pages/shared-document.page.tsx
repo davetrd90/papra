@@ -185,8 +185,8 @@ export const SharedDocumentPage: Component = () => {
             href="/"
             class="group text-base text-muted-foreground flex gap-2 font-semibold hover:text-foreground transition"
           >
-            <div class="i-tabler-file-text size-6 text-primary transform rotate-12deg group-hover:rotate-25deg transition" />
-            Papra
+            <img src="/keepsake-logo.png" alt="" class="size-6 rounded-md" />
+            Keepsake
           </A>
 
           <div class="flex gap-2">

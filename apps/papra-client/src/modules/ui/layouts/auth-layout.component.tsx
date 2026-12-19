@@ -4,6 +4,7 @@ import { useI18n } from '@/modules/i18n/i18n.provider';
 import { cn } from '@/modules/shared/style/cn';
 import { ThemeSwitcher } from '@/modules/theme/theme-switcher.component';
 import { useTheme } from '@/modules/theme/theme.provider';
+import { AppLogo } from '../components/app-logo';
 import { Button } from '../components/button';
 import {
   DropdownMenu,
@@ -19,13 +20,7 @@ export const AuthLayout: ParentComponent = (props) => {
   return (
     <div class="h-screen w-full flex flex-col">
       <div class="p-6 flex justify-between items-center gap-2">
-        <A
-          href="/"
-          class="group text-base text-muted-foreground flex gap-2 font-semibold hover:text-foreground transition"
-        >
-          <div class="i-tabler-file-text size-6 text-primary transform rotate-12deg group-hover:rotate-25deg transition" />
-          Papra
-        </A>
+        <AppLogo as={A} href="/" class="text-base text-muted-foreground hover:text-foreground" />
 
         <div class="flex gap-2">
           <DropdownMenu>

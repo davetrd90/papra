@@ -41,7 +41,7 @@ function DemoModeTool() {
       <div>
         <h3 class="text-base font-semibold">Demo mode</h3>
         <p class="mt-1 text-muted-foreground">
-          Try Papra with local demo data, without a running server.
+          Try Keepsake with local demo data, without a running server.
         </p>
       </div>
 

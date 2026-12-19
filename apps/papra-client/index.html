@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <title>Papra - Document archiving and sharing platform</title>
+    <title>Keepsake - Document archiving and sharing platform</title>
 
-    <meta name="title" content="Papra - Document archiving and sharing platform" />
-    <meta name="description" content="Papra, the document archiving and sharing platform." />
+    <meta name="title" content="Keepsake - Document archiving and sharing platform" />
+    <meta name="description" content="Keepsake, the document archiving and sharing platform." />
 
     <link rel="author" href="humans.txt" />
     <link rel="canonical" href="https://papra.app/" />
@@ -15,17 +15,17 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://papra.app/" />
-    <meta property="og:title" content="Papra - Document archiving and sharing platform" />
-    <meta property="og:description" content="Papra, the document archiving and sharing platform." />
+    <meta property="og:title" content="Keepsake - Document archiving and sharing platform" />
+    <meta property="og:description" content="Keepsake, the document archiving and sharing platform." />
     <meta property="og:image" content="https://papra.app/og-image.png" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content="https://papra.app/" />
-    <meta property="twitter:title" content="Papra - Document archiving and sharing platform" />
+    <meta property="twitter:title" content="Keepsake - Document archiving and sharing platform" />
     <meta
       property="twitter:description"
-      content="Papra, the document archiving and sharing platform."
+      content="Keepsake, the document archiving and sharing platform."
     />
     <meta property="twitter:image" content="https://papra.app/og-image.png" />
 
@@ -53,16 +53,16 @@
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
-        "name": "Papra",
+        "name": "Keepsake",
         "url": "https://papra.app/",
-        "description": "Papra, the document archiving and sharing platform.",
+        "description": "Keepsake, the document archiving and sharing platform.",
         "applicationCategory": "Utilities",
         "operatingSystem": "Web",
         "browserRequirements": "Requires JavaScript",
         "image": "https://papra.app/og-image.png",
         "creator": {
           "@type": "Organization",
-          "name": "Papra"
+          "name": "Keepsake"
         }
       }
     </script>
@@ -88,7 +88,7 @@
           const stored = localStorage?.getItem('papra_color_mode');
           const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
           const isLight = stored === 'light' || (stored === 'system' && !systemPrefersDark);
-          const palettes = ['ocean', 'ember', 'grove'];
+          const palettes = ['ocean', 'ember', 'grove', 'reflect'];
 
           document.documentElement.setAttribute('data-kb-theme', isLight ? 'light' : 'dark');
 
@@ -100,8 +100,8 @@
     </script>
   </head>
   <body class="bg-background text-foreground">
-    <h1 class="sr-only">Papra - Document archiving and sharing platform</h1>
-    <p class="sr-only">Papra, the document archiving and sharing platform.</p>
+    <h1 class="sr-only">Keepsake - Document archiving and sharing platform</h1>
+    <p class="sr-only">Keepsake, the document archiving and sharing platform.</p>
 
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>

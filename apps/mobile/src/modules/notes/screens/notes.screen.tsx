@@ -5,6 +5,8 @@ import type { ThemeColors } from '@/modules/ui/theme.constants';
 import { reflectHeading } from '@/modules/ui/theme.constants';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
+import { useAudioPlayer } from 'expo-audio';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,12 +26,16 @@ import { Icon } from '@/modules/ui/components/icon';
 import { useAlert } from '@/modules/ui/providers/alert-provider';
 import { usePapraTheme } from '@/modules/ui/providers/papra-theme.provider';
 import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
+import { NoteHelper } from '../components/note-helper';
 import {
   createNote,
   deleteNote,
   fetchNotes,
   importBlinkoNotes,
+  linkNoteDocument,
+  transcribeNoteAudio,
   updateNote,
+  uploadNoteAttachment,
 } from '../notes.services';
 
 const FILTERS: NoteFilter[] = ['all', 'blinko', 'note', 'todo', 'archived'];
@@ -40,6 +46,7 @@ export function NotesScreen() {
   const { themeId } = usePapraTheme();
   const insets = useSafeAreaInsets();
   const apiClient = useApiClient();
+  const player = useAudioPlayer();
   const { showAlert } = useAlert();
   const { currentOrganizationId } = useOrganizations();
   const [search, setSearch] = useState('');
@@ -50,6 +57,8 @@ export function NotesScreen() {
   const [preview, setPreview] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState('');
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const [helperNoteId, setHelperNoteId] = useState<string | null>(null);
   const styles = createStyles({ themeColors });
 
   const notesQuery = useQuery({
@@ -68,6 +77,95 @@ export function NotesScreen() {
     await queryClient.invalidateQueries({
       queryKey: ['organizations', currentOrganizationId, 'notes'],
     });
+  };
+
+  const appendTranscript = (content: string, transcript: string) => {
+    const next = transcript.trim();
+
+    if (!next || !currentOrganizationId) {
+      return content;
+    }
+
+    if (!content.trim() || content.trim() === 'Voice note') {
+      return next;
+    }
+
+    return `${content.trim()}\n\n${next}`;
+  };
+
+  const saveVoiceRecording = async (uri: string) => {
+    if (!currentOrganizationId) {
+      return;
+    }
+
+    setVoiceNotice('');
+    const content = draft.trim() || 'Voice note';
+    const { note } = await createNote({
+      organizationId: currentOrganizationId,
+      apiClient,
+      content,
+      kind,
+      background: draftBackground,
+    });
+    setDraft('');
+    await uploadNoteAttachment({
+      organizationId: currentOrganizationId,
+      apiClient,
+      noteId: note.id,
+      file: { uri, name: `voice-note-${Date.now()}.m4a`, type: 'audio/m4a' },
+    });
+
+    try {
+      const transcript = await transcribeNoteAudio({
+        organizationId: currentOrganizationId,
+        apiClient,
+        file: { uri, name: `voice-note-${Date.now()}.m4a`, type: 'audio/m4a' },
+      });
+
+      if (transcript.available && transcript.text) {
+        await updateNote({
+          organizationId: currentOrganizationId,
+          apiClient,
+          noteId: note.id,
+          content: appendTranscript(content, transcript.text),
+        });
+      } else {
+        setVoiceNotice('The recording is saved. The Mac mini is offline, so you can transcribe it later.');
+      }
+    } catch {
+      setVoiceNotice('The recording is saved. The Mac mini is offline, so you can transcribe it later.');
+    }
+
+    await invalidate();
+  };
+
+  const retryTranscription = async (noteId: string, content: string, uri: string, name: string, type: string) => {
+    if (!currentOrganizationId) {
+      return;
+    }
+
+    try {
+      const transcript = await transcribeNoteAudio({
+        organizationId: currentOrganizationId,
+        apiClient,
+        file: { uri, name, type },
+      });
+
+      if (!transcript.available || !transcript.text) {
+        setVoiceNotice('The Mac mini is still offline. The recording is safe.');
+        return;
+      }
+
+      await updateNote({
+        organizationId: currentOrganizationId,
+        apiClient,
+        noteId,
+        content: appendTranscript(content, transcript.text),
+      });
+      await invalidate();
+    } catch {
+      setVoiceNotice('The Mac mini is still offline. The recording is safe.');
+    }
   };
 
   const saveDraft = useMutation({
@@ -280,6 +378,38 @@ export function NotesScreen() {
               placeholderTextColor={themeColors.mutedForeground}
             />
           )}
+          {currentOrganizationId ? (
+            <NoteHelper
+              organizationId={currentOrganizationId}
+              apiClient={apiClient}
+              text={draft}
+              ink={textColor(draftBackground, themeColors.foreground)}
+              muted={themeColors.mutedForeground}
+              onApply={setDraft}
+              onRecorded={saveVoiceRecording}
+              onAttach={async (documentId) => {
+                const content = draft.trim() || 'Note';
+                const { note } = await createNote({
+                  organizationId: currentOrganizationId,
+                  apiClient,
+                  content,
+                  kind,
+                  background: draftBackground,
+                });
+                setDraft('');
+                await linkNoteDocument({
+                  organizationId: currentOrganizationId,
+                  apiClient,
+                  noteId: note.id,
+                  documentId,
+                });
+                await invalidate();
+              }}
+            />
+          ) : null}
+          {voiceNotice ? (
+            <Text style={{ color: textColor(draftBackground, themeColors.foreground) }}>{voiceNotice}</Text>
+          ) : null}
           <BackgroundPicker
             value={draftBackground}
             label={t.notes.background.label}
@@ -347,11 +477,85 @@ export function NotesScreen() {
               </Text>
             ))}
           </View>
-          {note.attachments.length > 0 ? (
-            <Text style={[styles.attachmentCount, { color: textColor(note.background, themeColors.mutedForeground) }]}>
-              {t.notes.addAttachment}:{' '}
-              {note.attachments.map((attachment) => attachment.name).join(', ')}
+          {note.attachments.map((attachment) => (
+            <View key={attachment.id} style={styles.tags}>
+              <Text style={[styles.attachmentCount, { color: textColor(note.background, themeColors.foreground) }]}>
+                {attachment.name}
+              </Text>
+              {attachment.mimeType.startsWith('audio/') ? (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      void (async () => {
+                        const bytes = await apiClient<ArrayBuffer, 'arrayBuffer'>({
+                          path: `/api/organizations/${currentOrganizationId}/notes/${note.id}/attachments/${attachment.id}`,
+                          responseType: 'arrayBuffer',
+                        });
+                        const uri = `${FileSystem.cacheDirectory ?? ''}${attachment.id}.m4a`;
+                        await FileSystem.writeAsStringAsync(uri, arrayBufferToBase64(bytes), {
+                          encoding: FileSystem.EncodingType.Base64,
+                        });
+                        player.replace(uri);
+                        player.play();
+                      })();
+                    }}
+                  >
+                    <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>
+                      Play
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      void (async () => {
+                        const bytes = await apiClient<ArrayBuffer, 'arrayBuffer'>({
+                          path: `/api/organizations/${currentOrganizationId}/notes/${note.id}/attachments/${attachment.id}`,
+                          responseType: 'arrayBuffer',
+                        });
+                        const uri = `${FileSystem.cacheDirectory ?? ''}${attachment.id}.m4a`;
+                        await FileSystem.writeAsStringAsync(uri, arrayBufferToBase64(bytes), {
+                          encoding: FileSystem.EncodingType.Base64,
+                        });
+                        await retryTranscription(note.id, note.content, uri, attachment.name, attachment.mimeType);
+                      })();
+                    }}
+                  >
+                    <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>
+                      Transcribe
+                    </Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
+          ))}
+          {note.documents.map((document) => (
+            <Text key={document.id} style={{ color: textColor(note.background, themeColors.foreground) }}>
+              {document.name}
             </Text>
+          ))}
+          {currentOrganizationId ? (
+            <Pressable onPress={() => setHelperNoteId((current) => (current === note.id ? null : note.id))}>
+              <Text style={[styles.action, { color: textColor(note.background, themeColors.foreground) }]}>Helper</Text>
+            </Pressable>
+          ) : null}
+          {helperNoteId === note.id && currentOrganizationId ? (
+            <NoteHelper
+              organizationId={currentOrganizationId}
+              apiClient={apiClient}
+              text={note.content}
+              ink={textColor(note.background, themeColors.foreground)}
+              muted={themeColors.mutedForeground}
+              onApply={(suggestion) => changeNote.mutate({ noteId: note.id, content: suggestion })}
+              onRecorded={saveVoiceRecording}
+              onAttach={async (documentId) => {
+                await linkNoteDocument({
+                  organizationId: currentOrganizationId,
+                  apiClient,
+                  noteId: note.id,
+                  documentId,
+                });
+                await invalidate();
+              }}
+            />
           ) : null}
           <BackgroundPicker
             value={isNoteBackground(note.background) ? note.background : 'default'}
@@ -555,6 +759,17 @@ function PatternOverlay({ pattern }: { pattern?: 'ruled' | 'grid' | 'dots' | 'wa
       />
     </View>
   );
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+
+  return btoa(binary);
 }
 
 function createStyles({ themeColors }: { themeColors: ThemeColors }) {

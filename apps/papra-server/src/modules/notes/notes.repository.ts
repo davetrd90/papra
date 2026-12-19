@@ -4,7 +4,8 @@ import type { NoteAttachment, NoteDto } from './notes.types';
 import { NOTE_BACKGROUNDS, NOTE_LIST_LIMIT } from './notes.constants';
 import { injectArguments } from '@corentinth/chisels';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { noteAttachmentsTable, notesTable, noteTagsTable } from './notes.table';
+import { documentsTable } from '../documents/documents.table';
+import { noteAttachmentsTable, noteDocumentsTable, notesTable, noteTagsTable } from './notes.table';
 
 export type NotesRepository = ReturnType<typeof createNotesRepository>;
 
@@ -22,6 +23,8 @@ export function createNotesRepository({ db }: { db: Database }) {
       getAttachment,
       deleteAttachment,
       listNoteAttachments,
+      linkNoteDocument,
+      unlinkNoteDocument,
     },
     { db },
   );
@@ -395,9 +398,22 @@ async function attachRelations({
   }
 
   const noteIds = notes.map((note) => note.id);
-  const [tags, attachments] = await Promise.all([
+  const [tags, attachments, documents] = await Promise.all([
     db.select().from(noteTagsTable).where(inArray(noteTagsTable.noteId, noteIds)),
     db.select().from(noteAttachmentsTable).where(inArray(noteAttachmentsTable.noteId, noteIds)),
+    db
+      .select({
+        noteId: noteDocumentsTable.noteId,
+        id: documentsTable.id,
+        name: documentsTable.name,
+        mimeType: documentsTable.mimeType,
+        createdAt: documentsTable.createdAt,
+      })
+      .from(noteDocumentsTable)
+      .innerJoin(documentsTable, eq(documentsTable.id, noteDocumentsTable.documentId))
+      .where(
+        and(inArray(noteDocumentsTable.noteId, noteIds), eq(documentsTable.isDeleted, false)),
+      ),
   ]);
 
   return notes.map((note) => ({
@@ -416,7 +432,77 @@ async function attachRelations({
     attachments: attachments
       .filter((attachment) => attachment.noteId === note.id)
       .map(toAttachmentDto),
+    documents: documents
+      .filter((document) => document.noteId === note.id)
+      .map((document) => ({
+        id: document.id,
+        name: document.name,
+        mimeType: document.mimeType,
+        createdAt: document.createdAt,
+      })),
   }));
+}
+
+async function linkNoteDocument({
+  noteId,
+  organizationId,
+  documentId,
+  db,
+}: {
+  noteId: string;
+  organizationId: string;
+  documentId: string;
+  db: Database;
+}) {
+  const [document] = await db
+    .select({ id: documentsTable.id })
+    .from(documentsTable)
+    .where(
+      and(
+        eq(documentsTable.id, documentId),
+        eq(documentsTable.organizationId, organizationId),
+        eq(documentsTable.isDeleted, false),
+      ),
+    )
+    .limit(1);
+  const [note] = await db
+    .select({ id: notesTable.id })
+    .from(notesTable)
+    .where(and(eq(notesTable.id, noteId), eq(notesTable.organizationId, organizationId)))
+    .limit(1);
+
+  if (!document || !note) {
+    return { linked: false as const };
+  }
+
+  await db
+    .insert(noteDocumentsTable)
+    .values({ noteId, organizationId, documentId })
+    .onConflictDoNothing();
+
+  return { linked: true as const };
+}
+
+async function unlinkNoteDocument({
+  noteId,
+  organizationId,
+  documentId,
+  db,
+}: {
+  noteId: string;
+  organizationId: string;
+  documentId: string;
+  db: Database;
+}) {
+  await db
+    .delete(noteDocumentsTable)
+    .where(
+      and(
+        eq(noteDocumentsTable.noteId, noteId),
+        eq(noteDocumentsTable.organizationId, organizationId),
+        eq(noteDocumentsTable.documentId, documentId),
+      ),
+    );
 }
 
 function toAttachmentDto(attachment: NoteAttachment) {

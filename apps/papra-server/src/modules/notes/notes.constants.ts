@@ -7,6 +7,7 @@ export const noteAttachmentIdPrefix = 'nat';
 export const noteAttachmentIdRegex = createPrefixedIdRegex({ prefix: noteAttachmentIdPrefix });
 
 export const noteTagIdPrefix = 'ntg';
+export const noteDocumentIdPrefix = 'ndl';
 
 export const NOTE_KINDS = ['blinko', 'note'] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];

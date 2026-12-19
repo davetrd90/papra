@@ -1,7 +1,7 @@
 import type { AppMessages } from '../i18n.types';
 
 export const es = {
-  papra: 'Papra',
+  papra: 'Keepsake',
   common: {
     close: 'Cerrar',
     cancel: 'Cancelar',
@@ -106,14 +106,14 @@ export const es = {
     share: {
       selectOrganization: 'Selecciona la organización en la que quieres guardar el documento.',
       destinationFallback: 'tu organización',
-      savedTitle: 'Guardado en Papra',
+      savedTitle: 'Guardado en Keepsake',
       saved: ({ name, destination }: { name: string; destination: string }) =>
         `Se ha guardado ${name} en ${destination}.`,
       savedMultiple: ({ count, destination }: { count: number; destination: string }) =>
         count === 1
           ? `Se ha guardado ${count} documento en ${destination}.`
           : `Se han guardado ${count} documentos en ${destination}.`,
-      save: 'Guardar en Papra',
+      save: 'Guardar en Keepsake',
       saveMultiple: ({ count }: { count: number }) =>
         count === 1 ? `Guardar ${count} documento` : `Guardar ${count} documentos`,
       empty: 'No hay ningún archivo compartido para guardar.',
@@ -238,7 +238,7 @@ export const es = {
     },
     theme: {
       title: 'Tema',
-      description: 'Elige el aspecto de Papra en este dispositivo. Oscuro sigue siendo el predeterminado.',
+      description: 'Elige el aspecto de Keepsake en este dispositivo. Oscuro sigue siendo el predeterminado.',
       dark: 'Oscuro',
       light: 'Claro',
       ocean: 'Océano',
@@ -274,11 +274,11 @@ export const es = {
     continue: 'Continuar',
     managedCloud: {
       title: 'Nube gestionada',
-      description: 'Usa el servicio oficial de Papra en la nube',
+      description: 'Usa el servicio oficial de Keepsake en la nube',
     },
     selfHosted: {
       title: 'Alojamiento propio',
-      description: 'Conéctate a tu propio servidor de Papra',
+      description: 'Conéctate a tu propio servidor de Keepsake',
     },
     serverUrl: {
       label: 'URL del servidor',

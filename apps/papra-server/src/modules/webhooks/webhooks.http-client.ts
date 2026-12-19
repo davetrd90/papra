@@ -23,7 +23,7 @@ export function createWebhookHttpClient({
 
     const response = await ofetch.raw<unknown>(url, {
       ...options,
-      dispatcher,
+      dispatcher: dispatcher as never,
       ignoreResponseError: true,
       redirect: 'manual', // don't follow redirects, just return the 3xx response
     });

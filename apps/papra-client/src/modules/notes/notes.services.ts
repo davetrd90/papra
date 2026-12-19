@@ -2,7 +2,10 @@ import type { AsDto } from '../shared/http/http-client.types';
 import type {
   BlinkoImportSummary,
   Note,
+  NoteAiAction,
+  NoteAiStatus,
   NoteAttachment,
+  NoteDocumentLink,
   NoteFilter,
   NoteKind,
 } from './notes.types';
@@ -13,6 +16,7 @@ function coerceNote(note: AsDto<Note>): Note {
   return {
     ...coerceDates(note),
     attachments: note.attachments.map((attachment) => coerceDates(attachment)),
+    documents: (note.documents ?? []).map((document) => coerceDates(document)),
   };
 }
 
@@ -176,4 +180,82 @@ export async function importBlinkoNotes({
   });
 
   return { summary };
+}
+
+export async function fetchNoteAiStatus({ organizationId }: { organizationId: string }) {
+  return apiClient<NoteAiStatus>({
+    method: 'GET',
+    path: `/api/organizations/${organizationId}/notes/ai/status`,
+  });
+}
+
+export async function assistNote({
+  organizationId,
+  action,
+  text,
+  prompt,
+}: {
+  organizationId: string;
+  action: NoteAiAction;
+  text: string;
+  prompt?: string;
+}) {
+  return apiClient<{ available: boolean; suggestion: string | null }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/ai`,
+    body: { action, text, prompt },
+  });
+}
+
+export async function transcribeNoteAudio({
+  organizationId,
+  file,
+}: {
+  organizationId: string;
+  file: File;
+}) {
+  const body = new FormData();
+  body.append('file', file, file.name);
+
+  return apiClient<{ available: boolean; text: string | null; language: string | null }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/transcribe`,
+    body,
+  });
+}
+
+export async function findNoteDocuments({
+  organizationId,
+  query,
+}: {
+  organizationId: string;
+  query: string;
+}) {
+  return apiClient<{
+    available: boolean;
+    usedAi: boolean;
+    documents: NoteDocumentLink[];
+  }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/ai/documents`,
+    body: { query },
+  });
+}
+
+export async function linkNoteDocument({
+  organizationId,
+  noteId,
+  documentId,
+}: {
+  organizationId: string;
+  noteId: string;
+  documentId: string;
+}) {
+  const { note } = await apiClient<{ note: AsDto<Note> }>({
+    method: 'POST',
+    path: `/api/organizations/${organizationId}/notes/${noteId}/documents`,
+    body: { documentId },
+  });
+
+  return { note: coerceNote(note) };
 }

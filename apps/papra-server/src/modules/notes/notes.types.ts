@@ -16,6 +16,13 @@ export type NoteAttachmentDto = {
   createdAt: Date;
 };
 
+export type NoteDocumentDto = {
+  id: string;
+  name: string;
+  mimeType: string;
+  createdAt: Date;
+};
+
 export type NoteDto = {
   id: string;
   organizationId: string;
@@ -29,5 +36,6 @@ export type NoteDto = {
   updatedAt: Date;
   tags: string[];
   attachments: NoteAttachmentDto[];
+  documents: NoteDocumentDto[];
   background: NoteBackground;
 };

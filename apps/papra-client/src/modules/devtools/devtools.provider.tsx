@@ -87,7 +87,7 @@ export const DevtoolsProvider: ParentComponent = (props) => {
                     <span class="i-tabler-code size-5" aria-hidden="true" />
                   </span>
                   <span id={titleId} class="font-semibold">
-                    Papra devtools
+                    Keepsake devtools
                   </span>
                   <span class="ml-auto flex size-9 items-center justify-center" aria-hidden="true">
                     <span class="i-tabler-chevron-down size-5" />

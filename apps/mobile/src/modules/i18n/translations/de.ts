@@ -1,7 +1,7 @@
 import type { AppMessages } from '../i18n.types';
 
 export const de = {
-  papra: 'Papra',
+  papra: 'Keepsake',
   common: {
     close: 'Schließen',
     cancel: 'Abbrechen',
@@ -108,14 +108,14 @@ export const de = {
       selectOrganization:
         'Bitte wählen Sie eine Organisation aus, in der das Dokument gespeichert werden soll.',
       destinationFallback: 'Ihrer Organisation',
-      savedTitle: 'In Papra gespeichert',
+      savedTitle: 'In Keepsake gespeichert',
       saved: ({ name, destination }: { name: string; destination: string }) =>
         `${name} wurde in ${destination} gespeichert.`,
       savedMultiple: ({ count, destination }: { count: number; destination: string }) =>
         count === 1
           ? `${count} Dokument wurde in ${destination} gespeichert.`
           : `${count} Dokumente wurden in ${destination} gespeichert.`,
-      save: 'In Papra speichern',
+      save: 'In Keepsake speichern',
       saveMultiple: ({ count }: { count: number }) =>
         count === 1 ? `${count} Dokument speichern` : `${count} Dokumente speichern`,
       empty: 'Keine geteilte Datei zum Speichern vorhanden.',
@@ -241,7 +241,7 @@ export const de = {
     },
     theme: {
       title: 'Thema',
-      description: 'Wähle das Aussehen von Papra auf diesem Gerät. Dunkel bleibt die Vorgabe.',
+      description: 'Wähle das Aussehen von Keepsake auf diesem Gerät. Dunkel bleibt die Vorgabe.',
       dark: 'Dunkel',
       light: 'Hell',
       ocean: 'Ozean',
@@ -277,11 +277,11 @@ export const de = {
     continue: 'Weiter',
     managedCloud: {
       title: 'Verwaltete Cloud',
-      description: 'Nutzen Sie den offiziellen Cloud-Dienst von Papra',
+      description: 'Nutzen Sie den offiziellen Cloud-Dienst von Keepsake',
     },
     selfHosted: {
       title: 'Selbst gehostet',
-      description: 'Verbinden Sie sich mit Ihrem eigenen Papra-Server',
+      description: 'Verbinden Sie sich mit Ihrem eigenen Keepsake-Server',
     },
     serverUrl: {
       label: 'Server-URL',

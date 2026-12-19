@@ -1,8 +1,18 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { documentsTable } from '../documents/documents.table';
 import { organizationsTable } from '../organizations/organizations.table';
-import { createPrimaryKeyField, createTimestampColumns } from '../shared/db/columns.helpers';
+import {
+  createCreatedAtField,
+  createPrimaryKeyField,
+  createTimestampColumns,
+} from '../shared/db/columns.helpers';
 import { usersTable } from '../users/users.table';
-import { noteAttachmentIdPrefix, noteIdPrefix, noteTagIdPrefix } from './notes.constants';
+import {
+  noteAttachmentIdPrefix,
+  noteDocumentIdPrefix,
+  noteIdPrefix,
+  noteTagIdPrefix,
+} from './notes.constants';
 
 export const notesTable = sqliteTable(
   'notes',
@@ -79,5 +89,26 @@ export const noteAttachmentsTable = sqliteTable(
   (table) => [
     index('note_attachments_note_id_index').on(table.noteId),
     index('note_attachments_organization_id_index').on(table.organizationId),
+  ],
+);
+
+export const noteDocumentsTable = sqliteTable(
+  'note_documents',
+  {
+    ...createPrimaryKeyField({ prefix: noteDocumentIdPrefix }),
+    ...createCreatedAtField(),
+    noteId: text('note_id')
+      .notNull()
+      .references(() => notesTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizationsTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    documentId: text('document_id')
+      .notNull()
+      .references(() => documentsTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('note_documents_note_id_document_id_index').on(table.noteId, table.documentId),
+    index('note_documents_organization_id_index').on(table.organizationId),
   ],
 );
