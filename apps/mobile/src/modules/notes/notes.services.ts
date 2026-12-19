@@ -180,6 +180,23 @@ export async function deleteNote({
   });
 }
 
+export async function deleteNoteAttachment({
+  organizationId,
+  apiClient,
+  noteId,
+  attachmentId,
+}: {
+  organizationId: string;
+  apiClient: ApiClient;
+  noteId: string;
+  attachmentId: string;
+}) {
+  await apiClient({
+    method: 'DELETE',
+    path: `/api/organizations/${organizationId}/notes/${noteId}/attachments/${attachmentId}`,
+  });
+}
+
 export async function uploadNoteAttachment({
   organizationId,
   apiClient,

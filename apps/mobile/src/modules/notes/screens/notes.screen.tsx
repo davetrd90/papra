@@ -38,6 +38,7 @@ import { readChecklist, writeChecklist, type CheckItem } from '../keep-notes.mod
 import {
   createNote,
   createNoteLabel,
+  deleteNoteAttachment,
   duplicateNote,
   emptyNoteTrash,
   fetchNoteLabels,
@@ -385,9 +386,19 @@ function NoteEditor({
           </View>
         ) : null}
         {attachments.filter((item) => item.mimeType.startsWith('image/')).map((item) => (
-          <Pressable key={item.id} onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: setPhoto })}>
-            <Text style={{ color: ink }}>{item.name}</Text>
-          </Pressable>
+          <View key={item.id} style={styles.row}>
+            <Pressable onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: setPhoto })}>
+              <Image
+                source={{ uri: `${configQuery.data?.baseUrl ?? ''}/api/organizations/${organizationId}/notes/${note.id}/attachments/${item.id}`, headers: { Cookie: authClient.getCookie() } }}
+                cachePolicy="disk"
+                style={{ width: 72, height: 72, borderRadius: 8 }}
+                accessibilityLabel={item.name}
+              />
+            </Pressable>
+            <Pressable onPress={() => void deleteNoteAttachment({ organizationId, apiClient, noteId: note.id, attachmentId: item.id }).then(() => setAttachments((current) => current.filter((entry) => entry.id !== item.id)))}>
+              <Text style={[styles.action, inkText]}>Remove</Text>
+            </Pressable>
+          </View>
         ))}
         {attachments.filter((item) => item.mimeType.startsWith('audio/')).map((item) => (
           <Pressable key={item.id} onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: ({ uri }) => { player.replace({ uri }); player.play(); } })}>
@@ -395,9 +406,14 @@ function NoteEditor({
           </Pressable>
         ))}
         {attachments.filter((item) => !item.mimeType.startsWith('image/') && !item.mimeType.startsWith('audio/')).map((item) => (
-          <Pressable key={item.id} onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: ({ uri }) => void Linking.openURL(uri) })}>
-            <Text style={[styles.action, inkText]}>{item.name}</Text>
-          </Pressable>
+          <View key={item.id} style={styles.row}>
+            <Pressable onPress={() => void openNotePhoto({ organizationId, noteId: note.id, attachment: item, baseUrl: configQuery.data?.baseUrl ?? '', cookie: authClient.getCookie(), onOpen: ({ uri }) => void Linking.openURL(uri) })}>
+              <Text style={[styles.action, inkText]}>{item.name}</Text>
+            </Pressable>
+            <Pressable onPress={() => void deleteNoteAttachment({ organizationId, apiClient, noteId: note.id, attachmentId: item.id }).then(() => setAttachments((current) => current.filter((entry) => entry.id !== item.id)))}>
+              <Text style={[styles.action, inkText]}>Remove</Text>
+            </Pressable>
+          </View>
         ))}
         {links.map((link) => (
           <Pressable key={link.id} onPress={() => void Linking.openURL(link.url)} style={{ borderWidth: 1, borderColor: `${ink}55`, borderRadius: 12, padding: 8 }}>
