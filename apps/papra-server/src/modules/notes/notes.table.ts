@@ -12,6 +12,7 @@ import {
   noteDocumentIdPrefix,
   noteIdPrefix,
   noteLabelIdPrefix,
+  noteLinkIdPrefix,
   noteTagIdPrefix,
 } from './notes.constants';
 
@@ -128,5 +129,29 @@ export const noteLabelsTable = sqliteTable(
   },
   (table) => [
     uniqueIndex('note_labels_organization_id_name_index').on(table.organizationId, table.name),
+  ],
+);
+
+export const noteLinksTable = sqliteTable(
+  'note_links',
+  {
+    ...createPrimaryKeyField({ prefix: noteLinkIdPrefix }),
+    ...createCreatedAtField(),
+    noteId: text('note_id')
+      .notNull()
+      .references(() => notesTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizationsTable.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    url: text('url').notNull(),
+    title: text('title').notNull().default(''),
+    description: text('description').notNull().default(''),
+    imageUrl: text('image_url'),
+    siteName: text('site_name'),
+    faviconUrl: text('favicon_url'),
+  },
+  (table) => [
+    uniqueIndex('note_links_note_id_url_index').on(table.noteId, table.url),
+    index('note_links_organization_id_index').on(table.organizationId),
   ],
 );

@@ -23,6 +23,16 @@ export type NoteDocumentDto = {
   createdAt: Date;
 };
 
+export type NoteLinkDto = {
+  id: string;
+  url: string;
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  siteName: string | null;
+  faviconUrl: string | null;
+};
+
 export type NoteDto = {
   id: string;
   organizationId: string;
@@ -39,5 +49,6 @@ export type NoteDto = {
   tags: string[];
   attachments: NoteAttachmentDto[];
   documents: NoteDocumentDto[];
+  links: NoteLinkDto[];
   background: NoteBackground;
 };

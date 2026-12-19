@@ -17,6 +17,7 @@ function coerceNote(note: AsDto<Note>): Note {
     title: note.title ?? '',
     deletedAt: note.deletedAt ? new Date(note.deletedAt) : null,
     documents: (note.documents ?? []).map((document) => coerceDates(document)),
+    links: note.links ?? [],
   };
 }
 

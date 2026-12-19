@@ -76,3 +76,38 @@ export const NOTE_BACKGROUND_LABEL_KEYS = {
   dots: 'notes.background.dots',
   waves: 'notes.background.waves',
 } as const;
+
+export const KEEP_IMAGE_IDS = [
+  'kit-acid',
+  'kit-army',
+  'kit-baloons',
+  'kit-beach',
+  'kit-blue-lightning',
+  'kit-brainstorm',
+  'kit-burger',
+  'kit-burn',
+  'kit-carrot',
+  'kit-coffee',
+  'kit-forest-path',
+  'kit-game',
+  'kit-git',
+  'kit-gym',
+  'kit-icecream',
+  'kit-milkyway',
+  'kit-nana',
+  'kit-ocean-waves',
+  'kit-pattern',
+  'kit-red',
+  'kit-samurai',
+  'kit-scifi',
+  'kit-snorkling',
+  'kit-surreal-forest',
+  'kit-techogym',
+  'kit-twilight',
+  'kit-wood',
+  'kit-yellow-lightning',
+] as const;
+
+export function keepImageUrl(background: string) {
+  return background.startsWith('kit-') ? `/note-backgrounds/${background.slice(4)}.webp` : undefined;
+}

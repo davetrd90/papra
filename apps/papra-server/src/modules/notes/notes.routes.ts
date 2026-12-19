@@ -10,6 +10,7 @@ import { ensureUserIsInOrganization } from '../organizations/organizations.useca
 import { getFileStreamFromMultipartForm } from '../shared/streams/file-upload';
 import { validateJsonBody, validateParams, validateQuery } from '../shared/validation/validation';
 import { NOTE_ATTACHMENT_MAX_BYTES } from './notes.constants';
+import { syncNoteLinks } from './notes-link-preview.usecases';
 import { createInvalidBlinkoExportError, createNoteNotFoundError } from './notes.errors';
 import { createNotesRepository } from './notes.repository';
 import {
@@ -92,6 +93,15 @@ function setupCreateNoteRoute({ app, db }: RouteDefinitionContext) {
         notesRepository: createNotesRepository({ db }),
       });
 
+      if (note) {
+        await syncNoteLinks({
+          noteId: note.id,
+          organizationId,
+          content: `${note.title}\n${note.content}`,
+          db,
+        });
+      }
+
       return context.json({ note }, 201);
     },
   );
@@ -172,7 +182,17 @@ function setupUpdateNoteRoute({ app, db }: RouteDefinitionContext) {
         notesRepository: createNotesRepository({ db }),
       });
 
-      return context.json({ note });
+      if (note && (body.content !== undefined || body.title !== undefined)) {
+        await syncNoteLinks({
+          noteId,
+          organizationId,
+          content: `${note.title}\n${note.content}`,
+          db,
+        });
+      }
+
+      const refreshed = await createNotesRepository({ db }).getNote({ noteId, organizationId });
+      return context.json({ note: refreshed.note });
     },
   );
 }

@@ -1,5 +1,5 @@
 import type { Component, JSX } from 'solid-js';
-import type { Note, NoteFilter } from '../notes.types';
+import type { Note, NoteFilter, NoteLinkPreview } from '../notes.types';
 import type { NoteBackgroundId } from '../note-backgrounds';
 import { A, useParams } from '@solidjs/router';
 import { useQuery } from '@tanstack/solid-query';
@@ -8,7 +8,7 @@ import { queryClient } from '@/modules/shared/query/query-client';
 import { useDebounce } from '@/modules/shared/utils/timing';
 import { Button } from '@/modules/ui/components/button';
 import { fetchOrganizationDocuments } from '@/modules/documents/documents.services';
-import { NOTE_BACKGROUNDS, NOTE_BACKGROUND_STYLES } from '../note-backgrounds';
+import { KEEP_IMAGE_IDS, NOTE_BACKGROUNDS, NOTE_BACKGROUND_STYLES, keepImageUrl } from '../note-backgrounds';
 import { readChecklist, writeChecklist, type CheckItem } from '../keep-notes.models';
 import {
   createNote,
@@ -34,6 +34,18 @@ const VIEWS: { id: NoteFilter; label: string }[] = [
 ];
 
 function surfaceStyle(background: string): JSX.CSSProperties {
+  const image = keepImageUrl(background);
+
+  if (image) {
+    return {
+      'background-color': '#1c1a16',
+      color: '#f7f4ec',
+      'background-image': `linear-gradient(rgba(0,0,0,0.42), rgba(0,0,0,0.42)), url(${image})`,
+      'background-size': 'cover',
+      'background-position': 'center',
+    };
+  }
+
   const surface = NOTE_BACKGROUND_STYLES[(background as NoteBackgroundId) ?? 'default'] ?? NOTE_BACKGROUND_STYLES.default;
   return {
     'background-color': surface.backgroundColor,
@@ -268,6 +280,11 @@ const NoteGrid: Component<{
                   </Show>
                 </ul>
               </Show>
+              <div class="mt-2 flex flex-col gap-2">
+                <For each={note.links ?? []}>
+                  {(link) => <LinkCard link={link} />}
+                </For>
+              </div>
               <div class="mt-2 flex flex-wrap gap-1">
                 <For each={note.attachments.filter((item) => item.mimeType.startsWith('image/'))}>
                   {(image) => (
@@ -320,19 +337,23 @@ const NoteEditor: Component<{
   const [getTags, setTags] = createSignal(props.note.tags);
   const [getDocuments, setDocuments] = createSignal(props.note.documents);
   const [getAttachments, setAttachments] = createSignal(props.note.attachments);
+  const [getLinks, setLinks] = createSignal(props.note.links ?? []);
   let recorder: MediaRecorder | undefined;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   const content = () => (getChecklist() ? writeChecklist(getProse(), getItems()) : getProse());
 
   const save = async () => {
-    await updateNote({
+    const { note } = await updateNote({
       organizationId: props.organizationId,
       noteId: props.note.id,
       title: getTitle(),
       content: content().trim() || ' ',
       tags: getTags(),
     });
+    setLinks(note.links ?? []);
+    setAttachments(note.attachments);
+    setDocuments(note.documents);
   };
 
   const schedule = () => {
@@ -355,8 +376,8 @@ const NoteEditor: Component<{
   };
 
   return (
-    <div class="fixed inset-0 z-50 flex flex-col bg-background/95 p-4 backdrop-blur-md">
-      <div class="mx-auto flex w-full max-w-2xl items-center gap-2">
+    <div class="fixed inset-0 z-50 flex flex-col p-4" style={surfaceStyle(getBackground())}>
+      <div class="mx-auto flex w-full max-w-2xl items-center gap-2 rounded-full bg-black/60 px-2 py-1 text-[#f7f4ec]">
         <Button variant="ghost" onClick={() => { void save(); props.onClose(); }}>Back</Button>
         <div class="ml-auto flex gap-1">
           <Button size="sm" variant="ghost" onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, isPinned: !getPinned() }).then(() => setPinned((value) => !value))}>
@@ -376,7 +397,7 @@ const NoteEditor: Component<{
           </details>
         </div>
       </div>
-        <div class="mx-auto mt-4 flex w-full max-w-2xl flex-1 flex-col gap-3 overflow-auto rounded-3xl border p-4" style={surfaceStyle(getBackground())}>
+        <div class="mx-auto mt-4 flex w-full max-w-2xl flex-1 flex-col gap-3 overflow-auto p-4">
         <input class="bg-transparent text-2xl font-medium outline-none" placeholder="Title" value={getTitle()} onInput={(event) => setTitle(event.currentTarget.value)} />
         <Show
           when={getChecklist()}
@@ -425,6 +446,7 @@ const NoteEditor: Component<{
               </div>
             )}
           </For>
+          <For each={getLinks()}>{(link) => <LinkCard link={link} />}</For>
           <For each={getDocuments()}>
             {(document) => (
               <A href={`/organizations/${props.organizationId}/documents/${document.id}`}>{document.name}</A>
@@ -433,13 +455,23 @@ const NoteEditor: Component<{
         </div>
         <p class="text-xs opacity-70">Edited {new Date(props.note.updatedAt).toLocaleString()}</p>
       </div>
-      <div class="mx-auto mt-3 flex w-full max-w-2xl items-center gap-2">
+      <div class="mx-auto mt-3 flex w-full max-w-2xl items-center gap-2 rounded-full bg-black/60 px-3 py-2 text-[#f7f4ec]">
         <Button size="sm" variant="outline" onClick={() => setSheet('add')}>+</Button>
         <Button size="sm" variant="outline" onClick={() => setSheet('color')}>Palette</Button>
         <Button size="sm" variant="outline" onClick={() => setSheet('labels')}>Label</Button>
       </div>
       <Show when={getSheet() === 'color'}>
         <div class="mx-auto mt-2 flex max-w-2xl flex-wrap gap-2">
+          <For each={KEEP_IMAGE_IDS}>
+            {(background) => (
+              <button
+                type="button"
+                class="size-12 rounded-lg border bg-cover"
+                style={{ 'background-image': `url(${keepImageUrl(background)})` }}
+                onClick={() => void updateNote({ organizationId: props.organizationId, noteId: props.note.id, background }).then(() => { setBackground(background); setSheet('none'); })}
+              />
+            )}
+          </For>
           <For each={NOTE_BACKGROUNDS}>
             {(background) => (
               <button
@@ -477,9 +509,14 @@ const NoteEditor: Component<{
       <Show when={getSheet() === 'add'}>
         <div class="mx-auto mt-2 flex max-w-2xl flex-wrap gap-2">
           <label class="cursor-pointer rounded-full border px-3 py-1 text-sm">
-            Add image
+            Photo
             <input class="hidden" type="file" accept="image/*" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void upload(file); }} />
           </label>
+          <label class="cursor-pointer rounded-full border px-3 py-1 text-sm">
+            PDF or file
+            <input class="hidden" type="file" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void upload(file); }} />
+          </label>
+          <Button size="sm" variant="outline" onClick={() => { const url = window.prompt('Link URL'); if (url?.trim()) { setProse((value) => `${value}\n${url.trim()}`.trim()); } }}>Add link</Button>
           <Button size="sm" variant="outline" onClick={() => setChecklist(true)}>Checkboxes</Button>
           <Button size="sm" variant="outline" onClick={() => void recordVoice(upload, () => { recorder = undefined; })}>Voice memo</Button>
           <Button size="sm" variant="outline" onClick={() => setSheet('documents')}>Attach Keepsake document</Button>
@@ -516,6 +553,26 @@ async function recordVoice(upload: (file: File) => Promise<void>, done: () => vo
   media.start();
   setTimeout(() => media.stop(), 15000);
 }
+
+const LinkCard: Component<{ link: NoteLinkPreview }> = (props) => (
+  <a class="block overflow-hidden rounded-xl border border-white/30 bg-black/35 text-[#f7f4ec] no-underline" href={props.link.url} target="_blank" rel="noreferrer">
+    <Show when={props.link.imageUrl}>
+      <img class="h-28 w-full object-cover" alt="" src={props.link.imageUrl ?? ''} />
+    </Show>
+    <div class="p-2">
+      <div class="text-sm font-semibold">{props.link.title}</div>
+      <Show when={props.link.description}>
+        <p class="line-clamp-2 text-xs opacity-80">{props.link.description}</p>
+      </Show>
+      <div class="mt-1 flex items-center gap-1 text-xs opacity-80">
+        <Show when={props.link.faviconUrl}>
+          <img class="size-3" alt="" src={props.link.faviconUrl ?? ''} />
+        </Show>
+        {props.link.siteName}
+      </div>
+    </div>
+  </a>
+);
 
 const LabelManager: Component<{
   labels: string[];

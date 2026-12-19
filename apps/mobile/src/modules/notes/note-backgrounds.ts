@@ -36,6 +36,10 @@ export const NOTE_SURFACE: Record<
 };
 
 export function noteSurface(background: string | undefined) {
+  if (background?.startsWith('kit-')) {
+    return { color: '#f7f4ec' };
+  }
+
   if (background !== undefined && background in NOTE_SURFACE) {
     return NOTE_SURFACE[background as NoteBackgroundId];
   }

@@ -9,6 +9,7 @@ import {
   noteAttachmentsTable,
   noteDocumentsTable,
   noteLabelsTable,
+  noteLinksTable,
   notesTable,
   noteTagsTable,
 } from './notes.table';
@@ -418,7 +419,7 @@ async function attachRelations({
   }
 
   const noteIds = notes.map((note) => note.id);
-  const [tags, attachments, documents] = await Promise.all([
+  const [tags, attachments, documents, links] = await Promise.all([
     db.select().from(noteTagsTable).where(inArray(noteTagsTable.noteId, noteIds)),
     db.select().from(noteAttachmentsTable).where(inArray(noteAttachmentsTable.noteId, noteIds)),
     db
@@ -434,6 +435,7 @@ async function attachRelations({
       .where(
         and(inArray(noteDocumentsTable.noteId, noteIds), eq(documentsTable.isDeleted, false)),
       ),
+    db.select().from(noteLinksTable).where(inArray(noteLinksTable.noteId, noteIds)),
   ]);
 
   return notes.map((note) => ({
@@ -461,6 +463,17 @@ async function attachRelations({
         name: document.name,
         mimeType: document.mimeType,
         createdAt: document.createdAt,
+      })),
+    links: links
+      .filter((link) => link.noteId === note.id)
+      .map((link) => ({
+        id: link.id,
+        url: link.url,
+        title: link.title,
+        description: link.description,
+        imageUrl: link.imageUrl,
+        siteName: link.siteName,
+        faviconUrl: link.faviconUrl,
       })),
   }));
 }

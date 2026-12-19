@@ -30,6 +30,17 @@ export type Note = {
   tags: string[];
   attachments: NoteAttachment[];
   documents: NoteDocumentLink[];
+  links: NoteLinkPreview[];
+};
+
+export type NoteLinkPreview = {
+  id: string;
+  url: string;
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  siteName: string | null;
+  faviconUrl: string | null;
 };
 
 export type NoteDocumentLink = {
@@ -55,6 +66,7 @@ function coerceNote(note: Note): Note {
     deletedAt: note.deletedAt ? new Date(note.deletedAt) : null,
     attachments: (note.attachments ?? []).map((attachment) => coerceDates(attachment)),
     documents: (note.documents ?? []).map((document) => coerceDates(document)),
+    links: note.links ?? [],
   };
 }
 

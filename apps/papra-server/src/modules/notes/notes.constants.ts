@@ -8,6 +8,7 @@ export const noteAttachmentIdRegex = createPrefixedIdRegex({ prefix: noteAttachm
 
 export const noteTagIdPrefix = 'ntg';
 export const noteLabelIdPrefix = 'nbl';
+export const noteLinkIdPrefix = 'nlk';
 export const noteDocumentIdPrefix = 'ndl';
 
 export const NOTE_KINDS = ['blinko', 'note'] as const;
@@ -22,7 +23,7 @@ export const NOTE_LIST_LIMIT = 200;
 
 export const BLINKO_IMPORT_SOURCE = 'blinko';
 
-export const NOTE_BACKGROUNDS = [
+export const NOTE_COLOR_BACKGROUNDS = [
   'default',
   'coral',
   'amber',
@@ -37,5 +38,38 @@ export const NOTE_BACKGROUNDS = [
   'dots',
   'waves',
 ] as const;
+
+export const KEEP_IMAGE_BACKGROUNDS = [
+  'kit-acid',
+  'kit-army',
+  'kit-baloons',
+  'kit-beach',
+  'kit-blue-lightning',
+  'kit-brainstorm',
+  'kit-burger',
+  'kit-burn',
+  'kit-carrot',
+  'kit-coffee',
+  'kit-forest-path',
+  'kit-game',
+  'kit-git',
+  'kit-gym',
+  'kit-icecream',
+  'kit-milkyway',
+  'kit-nana',
+  'kit-ocean-waves',
+  'kit-pattern',
+  'kit-red',
+  'kit-samurai',
+  'kit-scifi',
+  'kit-snorkling',
+  'kit-surreal-forest',
+  'kit-techogym',
+  'kit-twilight',
+  'kit-wood',
+  'kit-yellow-lightning',
+] as const;
+
+export const NOTE_BACKGROUNDS = [...NOTE_COLOR_BACKGROUNDS, ...KEEP_IMAGE_BACKGROUNDS] as const;
 export type NoteBackground = (typeof NOTE_BACKGROUNDS)[number];
 export const DEFAULT_NOTE_BACKGROUND: NoteBackground = 'default';

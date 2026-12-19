@@ -35,6 +35,7 @@ import { notesMigration } from './list/0032-notes.migration';
 import { noteBackgroundsMigration } from './list/0033-note-backgrounds.migration';
 import { noteDocumentsMigration } from './list/0034-note-documents.migration';
 import { noteKeepMigration } from './list/0035-note-keep.migration';
+import { noteLinksMigration } from './list/0036-note-links.migration';
 
 export const migrations: Migration[] = [
   initialSchemaSetupMigration,
@@ -72,4 +73,5 @@ export const migrations: Migration[] = [
   noteBackgroundsMigration,
   noteDocumentsMigration,
   noteKeepMigration,
+  noteLinksMigration,
 ];

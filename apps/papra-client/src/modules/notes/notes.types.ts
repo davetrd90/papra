@@ -16,6 +16,16 @@ export type NoteDocumentLink = {
   createdAt: Date;
 };
 
+export type NoteLinkPreview = {
+  id: string;
+  url: string;
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  siteName: string | null;
+  faviconUrl: string | null;
+};
+
 
 export type Note = {
   id: string;
@@ -34,6 +44,7 @@ export type Note = {
   tags: string[];
   attachments: NoteAttachment[];
   documents: NoteDocumentLink[];
+  links: NoteLinkPreview[];
 };
 
 export type BlinkoImportSummary = {
