@@ -25,7 +25,6 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="list" options={{ title: t.documents.title }} />
       <Tabs.Screen name="search" options={{ title: t.documents.search.title }} />
-      <Tabs.Screen name="notes" options={{ title: t.notes.title }} />
       <Tabs.Screen name="import" options={{ title: t.documents.import.title }} />
       <Tabs.Screen name="settings" options={{ title: t.settings.title }} />
     </Tabs>

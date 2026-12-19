@@ -125,11 +125,6 @@ const OrganizationLayoutSideNav: Component = () => {
           href: `/organizations/${params.organizationId}/documents`,
         },
         {
-          label: t('layout.menu.notes'),
-          icon: 'i-tabler-notebook',
-          href: `/organizations/${params.organizationId}/notes`,
-        },
-        {
           label: t('layout.menu.tags'),
           icon: 'i-tabler-tag',
           href: `/organizations/${params.organizationId}/tags`,

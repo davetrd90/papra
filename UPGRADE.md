@@ -42,19 +42,9 @@ POST   /api/organizations/:organizationId/documents/batch/folder
 
 Moving a folder into itself or into a descendant returns `folders.cycle`. The web documents page and the Android app (`Papra Previews` 1.3.0, `versionCode` 3, package `app.papra.android.previews`) can browse, create, rename, move, and delete folders, and can move documents from the grid, the list, and the document page.
 
-## Notes
+## Notes tables
 
-Migration `0032-notes` adds organization-scoped notes. It does not alter `documents` or `folders`. Quick notes, Markdown, `#tags`, checklists, pinning, archiving, attachments, and search are available on the web Notes page and in the Android Notes tab.
-
-To import an active Blinko 1.8 export (recycled notes are skipped):
-
-```bash
-pnpm --filter @papra/app-server notes:import-blinko -- \
-  --file /path/to/blinko-export.json \
-  --organization-id org_xxx
-```
-
-Details, including `.bko` zip backups and `--attachments-dir`, are in `apps/papra-server/src/modules/notes/blinko-import.md`. The web Notes page also has **Import from Blinko**.
+Migrations `0032` through `0036` still create the notes tables so databases that already recorded those migrations start cleanly. Keepsake 1.6.0 no longer shows Notes in the web app or the Android app, and the `/notes` API is not mounted. Document notes on a file are unchanged.
 
 Android file downloads now strip trailing slashes from the server URL. A saved URL such as `https://papra.davetrd.party/` used to build `https://papra.davetrd.party//api/...`, which missed `/api/*` and returned the web app's HTML instead of the PDF. The slash is removed on login, when the URL is read back from storage, and in every URL builder.
 

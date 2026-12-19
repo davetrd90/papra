@@ -13,7 +13,6 @@ import { useThemeColor } from '@/modules/ui/providers/use-theme-color';
 const TAB_ICONS: Record<string, IconName> = {
   list: 'home',
   search: 'search',
-  notes: 'edit-3',
   settings: 'settings',
 };
 
