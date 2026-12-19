@@ -67,11 +67,7 @@ export function FolderHeader({
         ))}
       </ScrollView>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.actions}
-      >
+      <View style={styles.actions}>
         <TouchableOpacity style={styles.action} onPress={onCreate}>
           <Icon name="plus" size={16} color={themeColors.foreground} />
           <Text style={styles.actionText}>
@@ -91,7 +87,7 @@ export function FolderHeader({
             </TouchableOpacity>
           </>
         ) : null}
-      </ScrollView>
+      </View>
 
       {cards.length > 0 ? (
         <ScrollView
@@ -129,7 +125,8 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     crumbs: {
       alignItems: 'center',
       gap: 8,
-      paddingHorizontal: 16,
+      paddingLeft: 16,
+      paddingRight: 28,
     },
     crumb: {
       color: themeColors.mutedForeground,
@@ -140,6 +137,8 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
       fontWeight: '600',
     },
     actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: 8,
       paddingHorizontal: 16,
     },

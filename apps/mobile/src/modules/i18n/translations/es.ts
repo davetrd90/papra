@@ -63,6 +63,7 @@ export const es = {
     deleteTitle: 'Eliminar el documento',
     deleteFailed: 'No se ha podido eliminar el documento',
     view: 'Ver el documento',
+    details: 'Detalles',
     moreActions: 'Más acciones',
     rename: 'Cambiar nombre',
     nameRequired: 'Introduce un nombre para el documento',

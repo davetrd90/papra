@@ -65,7 +65,7 @@ export function DocumentsSearchScreen() {
   const styles = createStyles({ themeColors });
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <View style={styles.searchInputContainer}>
           <Icon name="search" size={18} color={themeColors.mutedForeground} />

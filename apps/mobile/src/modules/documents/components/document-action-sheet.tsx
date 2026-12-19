@@ -33,7 +33,7 @@ type DocumentActionSheetProps = {
   onDeleted?: () => void;
 };
 
-export type ActionsKey = 'view' | 'rename' | 'manage-tags' | 'move' | 'share' | 'delete';
+export type ActionsKey = 'view' | 'details' | 'rename' | 'manage-tags' | 'move' | 'share' | 'delete';
 
 export function DocumentActionSheet({
   visible,
@@ -74,6 +74,17 @@ export function DocumentActionSheet({
     onClose();
     router.push({
       pathname: '/(app)/document/view',
+      params: {
+        documentId: document.id,
+        organizationId: document.organizationId,
+      },
+    });
+  };
+
+  const handleDetails = () => {
+    onClose();
+    router.push({
+      pathname: '/(app)/document/details',
       params: {
         documentId: document.id,
         organizationId: document.organizationId,
@@ -201,6 +212,12 @@ export function DocumentActionSheet({
       label: t.documents.view,
       icon: 'eye',
       onPress: handleView,
+    },
+    {
+      key: 'details',
+      label: t.documents.details,
+      icon: 'info',
+      onPress: handleDetails,
     },
     {
       key: 'rename',

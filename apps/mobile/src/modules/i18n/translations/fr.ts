@@ -63,6 +63,7 @@ export const fr = {
     deleteTitle: 'Supprimer le document',
     deleteFailed: 'Impossible de supprimer le document',
     view: 'Afficher le document',
+    details: 'Détails',
     moreActions: 'Plus d’actions',
     rename: 'Renommer',
     nameRequired: 'Veuillez saisir un nom pour le document',

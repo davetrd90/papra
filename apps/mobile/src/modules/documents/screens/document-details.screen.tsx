@@ -387,7 +387,7 @@ export function DocumentDetailsScreen() {
         visible={isActionSheetVisible}
         document={document}
         onClose={() => setIsActionSheetVisible(false)}
-        excludedActions={['view']}
+        excludedActions={['view', 'details']}
         onDeleted={() => router.back()}
       />
 

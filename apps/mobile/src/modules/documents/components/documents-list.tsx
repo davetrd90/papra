@@ -65,7 +65,7 @@ export function DocumentsList({
 
   const openDocument = (item: CoerceDates<Document>) => {
     router.push({
-      pathname: '/(app)/document/details',
+      pathname: '/(app)/document/view',
       params: {
         documentId: item.id,
         organizationId: item.organizationId,
@@ -120,7 +120,7 @@ export function DocumentsList({
                 accessibilityRole="button"
                 accessibilityLabel={t.documents.moreActions}
               >
-                <Icon name="more-horizontal" size={18} color="#1c1a16" />
+                <Icon name="more-horizontal" size={18} color="#ffffff" />
               </TouchableOpacity>
             </TouchableOpacity>
           ) : (
@@ -205,7 +205,11 @@ export function DocumentsList({
           </View>
         }
         contentContainerStyle={
-          documents.length === 0 ? styles.emptyList : view === 'grid' ? styles.gridList : undefined
+          documents.length === 0
+            ? styles.emptyList
+            : view === 'grid'
+              ? styles.gridList
+              : styles.listContent
         }
         refreshControl={refreshControl}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
@@ -252,8 +256,11 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
     gridList: {
       paddingHorizontal: 12,
       paddingTop: 4,
-      paddingBottom: 24,
+      paddingBottom: 128,
       gap: 12,
+    },
+    listContent: {
+      paddingBottom: 128,
     },
     gridRow: {
       gap: 12,
@@ -290,12 +297,14 @@ function createStyles({ themeColors }: { themeColors: ThemeColors }) {
       position: 'absolute',
       top: 8,
       right: 8,
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(255,255,255,0.92)',
+      backgroundColor: 'rgba(18, 18, 18, 0.78)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.9)',
     },
     listThumb: {
       width: 40,

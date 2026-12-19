@@ -63,6 +63,7 @@ export const en = {
     deleteTitle: 'Delete Document',
     deleteFailed: 'Failed to delete document',
     view: 'View document',
+    details: 'Details',
     moreActions: 'More actions',
     rename: 'Rename',
     nameRequired: 'Please enter a document name',

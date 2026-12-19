@@ -40,12 +40,12 @@ export default function SettingsScreen() {
   const styles = createStyles({ themeColors });
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={[styles.title, themeId === 'reflect' && reflectHeading]}>{t.settings.title}</Text>
       </View>
 
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: 128 }}>
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.settings.account}</Text>
           {session.data?.user && (

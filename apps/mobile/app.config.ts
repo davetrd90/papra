@@ -61,7 +61,7 @@ const config: ExpoConfig = {
       backgroundImage: './src/assets/images/android-icon-background.png',
       monochromeImage: './src/assets/images/android-icon-monochrome.png',
     },
-    versionCode: 3,
+    versionCode: 4,
     edgeToEdgeEnabled: true,
     predictiveBackGestureEnabled: false,
     package: profile.android.package,

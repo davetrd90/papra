@@ -6,6 +6,7 @@ import { reflectHeading } from '@/modules/ui/theme.constants';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAudioPlayer } from 'expo-audio';
+import { router } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useState } from 'react';
 import {
@@ -528,9 +529,22 @@ export function NotesScreen() {
             </View>
           ))}
           {note.documents.map((document) => (
-            <Text key={document.id} style={{ color: textColor(note.background, themeColors.foreground) }}>
-              {document.name}
-            </Text>
+            <Pressable
+              key={document.id}
+              onPress={() =>
+                router.push({
+                  pathname: '/(app)/document/view',
+                  params: {
+                    documentId: document.id,
+                    organizationId: currentOrganizationId ?? note.organizationId,
+                  },
+                })
+              }
+            >
+              <Text style={{ color: textColor(note.background, themeColors.foreground) }}>
+                {document.name}
+              </Text>
+            </Pressable>
           ))}
           {currentOrganizationId ? (
             <Pressable onPress={() => setHelperNoteId((current) => (current === note.id ? null : note.id))}>
@@ -775,7 +789,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer) {
 function createStyles({ themeColors }: { themeColors: ThemeColors }) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: themeColors.background },
-    content: { paddingHorizontal: 16, paddingBottom: 32, gap: 12 },
+    content: { paddingHorizontal: 16, paddingBottom: 128, gap: 12 },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     title: { fontSize: 32, fontWeight: '700', color: themeColors.foreground },
     search: {
